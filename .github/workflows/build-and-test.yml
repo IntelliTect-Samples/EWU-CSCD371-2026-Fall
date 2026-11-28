@@ -298,7 +298,7 @@ jobs:
 
       - name: Convert failing tests to VS Playlist
         if: failure()
-        uses: BenjaminMichaelis/trx-to-vsplaylist@v4
+        uses: BenjaminMichaelis/trx-to-vsplaylist@v5
         with:
           trx-file-path: '${{ inputs.working-directory }}/coveragereport/**/*.trx'
           test-outcomes: 'Failed'
