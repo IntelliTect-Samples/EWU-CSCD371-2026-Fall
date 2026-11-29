@@ -17,27 +17,29 @@ using ServiceProvider provider = services.BuildServiceProvider();
 var httpClientWrapper = provider.GetRequiredService<HttpClientWrapper>();
 
 //CancellationToken token = CancellationToken.None; //todo: implement cancelation token if needed
-using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CancellationToken token = cts.Token;
 //hard-coding the user 
 var user = "JohnM";
 
 Importer importer = new(httpClientWrapper);
-PeopleEnricher enricher = new(httpClientWrapper);
-var people = await importer.ImportPeopleAsync(user);
+var people = await importer.ImportPeopleAsync(user, token);
 
+var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(people.People, 5, httpClientWrapper, token);
 
-if (people is not null)
-{
-    string? enrichedCsv = await enricher.BuildEnrichedCsvAsync(people!, default);
+Console.WriteLine(csv);
 
-    if (enrichedCsv is not null)
-    {
-        Console.WriteLine(enrichedCsv);
-    }
+//if (people is not null)
+//{
+//    string? enrichedCsv = await enricher.BuildEnrichedCsvAsync(people!, default);
 
-    enricher.PrintAndFlushErrors(); // print any removed people errors encountered during enrichment
-}
+//    if (enrichedCsv is not null)
+//    {
+//        Console.WriteLine(enrichedCsv);
+//    }
+
+//    //enricher.PrintAndFlushErrors(); // print any removed people errors encountered during enrichment
+//}
 
 ////Call the DownloadCsvAsync method
 ////Build the report: download people, look up each ZIP, combine

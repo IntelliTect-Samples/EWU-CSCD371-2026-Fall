@@ -1,36 +1,20 @@
 ﻿namespace Assignment;
 
-public class Importer(HttpClientWrapper httpClient, TextWriter writer)
+public class Importer(HttpClientWrapper httpClient)
 {
-    private readonly List<string> _errors = [];
 
-    public Importer(HttpClientWrapper httpClient) : this(httpClient, Console.Out)
-    {
-    }
-
-    public async Task<PersonParseResultReport> ImportPeopleAsync(
+    public async Task<ParseResult> ImportPeopleAsync(
         string user, CancellationToken cancellationToken = default)
     {
         DownloadResult download = await httpClient.DownloadPeopleCsvAsync(user, cancellationToken).ConfigureAwait(false);
 
-        if (download.Status != DownloadStatus.Success)
+        if (!download.IsSuccess) // this is the same as null checking csv, just more readable
         {
-            throw new InvalidOperationException($"Download failed with status {download.Status} and error {download.Error}");
+            throw new InvalidOperationException($"Download failed for reason: {download.FailReason} and error {download.Error}", download.Error);
         }
 
-        if (download.Csv is null)
-        {
-            throw new InvalidOperationException("Download succeeded but CSV is null");
-        }
-
-        var parsed = PersonParser.ParseCsv(download.Csv);
+        var parsed = PersonParser.ParseCsv(download.Csv!); //Csv can't be null here
         return parsed;
     }
 
-    public void PrintErrorsAndFlush()
-    {
-        writer.WriteLine($"{_errors.Count} invalid people removed:");
-        _errors.ForEach(writer.WriteLine);
-        writer.Flush();
-    }
 }

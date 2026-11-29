@@ -1,46 +1,40 @@
-﻿using System.Collections.Concurrent;
-using System.Globalization;
-
-namespace Assignment;
+﻿namespace Assignment;
 
 public class PeopleEnricher
 {
-    internal sealed record EnrichedPerson(Person Person, string City, string State)
+    private static (EnrichedPerson?, Rejection?) Enrich(Person person, DownloadResult downloadResult)
     {
-        public override string ToString()
+        if (!downloadResult.IsSuccess)
         {
-            return $"{this.Person},{City},{State}";
+            return (null, new Rejection(person.LineNumber, person.ToCsvRow(), downloadResult.FailReason ?? Reasons.RequestFailed));
+        }
+
+        var parseResult = LocationParser.ParseLocation(downloadResult.Csv!); //this can't be null
+
+        if (parseResult.Place is var (city, state))
+        {
+            EnrichedPerson enriched = new(person, new(city, state));
+            return (enriched, null);
+        }
+        else if (parseResult.Error is not null)
+        {
+            Rejection rejection = new(person.LineNumber, person.ToString(), parseResult.Error);
+            return (null, rejection);
+        }
+        else
+        {
+            Rejection rejection = new(person.LineNumber, person.ToString(), "failed to parse");
+            return (null, rejection);
         }
     }
-    internal sealed record Result(Person Person, DownloadResult DownloadResult);
-    private HttpClientWrapper _client;
-    private TextWriter _writer;
-    private ConcurrentBag<string> _errors = [];
-    public PeopleEnricher(HttpClientWrapper client, TextWriter? writer = null)
-    {
-        ArgumentNullException.ThrowIfNull(client, nameof(client));
-        _client = client;
-        _writer = writer ?? Console.Out;
-    }
 
-    private static string? GetErrorMessage(DownloadResult result, string zip)
-    {
-        return result.Status switch
-        {
-            DownloadStatus.Cancelled => $"Error downloading data for zip {zip} - Operation cancelled",
-            DownloadStatus.Exception => $"Error downloading data for zip {zip} - Exception caught {(result.Error is not null ? result.Error.Message : "")}",
-            DownloadStatus.Timeout => $"Error downloading data for zip {zip} - Timeout occurred",
-            _ => null,
-        };
-    }
-
-    private async Task<Result> DownloadCityState(Person person, SemaphoreSlim limiter, CancellationToken cancellationToken)
+    private static async Task<(Person, DownloadResult)> DownloadCityState(Person person, SemaphoreSlim limiter, HttpClientWrapper wrapper, CancellationToken cancellationToken)
     {
         await limiter.WaitAsync(cancellationToken);
         try
         {
-            DownloadResult result = await _client.DownloadZipAsync(person.ZipCode, cancellationToken);
-            return new Result(person, result);
+            DownloadResult result = await wrapper.DownloadZipAsync(person.ZipCode, cancellationToken);
+            return (person, result);
         }
         finally
         {
@@ -48,77 +42,44 @@ public class PeopleEnricher
         }
     }
 
-    private async Task<List<EnrichedPerson>> EnrichPeopleAsync(IEnumerable<Person> people, SemaphoreSlim limiter, CancellationToken cancellationToken)
+    private static async Task<EnrichmentResult> EnrichPeopleAsync(
+        IEnumerable<Person> people,
+        SemaphoreSlim limiter,
+        HttpClientWrapper wrapper,
+        CancellationToken cancellationToken)
     {
-        Task<Result>[] tasks = [.. people.Select(person => DownloadCityState(person, limiter, cancellationToken))];
-        List<EnrichedPerson> enrichedPeople = [];
+        List<Task<(Person Person, DownloadResult Download)>> tasks = [];
+
+        foreach (Person person in people)
+        {
+            tasks.Add(DownloadCityState(person, limiter, wrapper, cancellationToken));
+        }
+
         var results = await Task.WhenAll(tasks);
 
-        if (results is null)
-        {
-            throw new ArgumentNullException(paramName: nameof(cancellationToken), message: "Results is null");
-        }
+        var enrichedResults = results.Select(result => Enrich(result.Person, result.Download)).ToList();
+        var enrichedPeople = enrichedResults.Select(enriched => enriched.Item1).OfType<EnrichedPerson>().ToList();
+        var rejected = enrichedResults.Select(enriched => enriched.Item2).OfType<Rejection>().ToList();
 
-        else
-        {
-
-            foreach (var result in results)
-            {
-                if (result.DownloadResult is null || result.DownloadResult.Csv is null)
-                {
-                    _errors.Add("Result is null! Skipping row");
-                    continue;
-                }
-
-                string? error = GetErrorMessage(result.DownloadResult!, result.Person.ZipCode);
-
-                if (error is not null)
-                {
-                    _errors.Add(error);
-                }
-                else
-                {
-                    //validate
-                    var csv = result.DownloadResult.Csv;
-                    var tokens = csv.Split(',');
-                    tokens = [.. tokens.Select(i => i.Trim('"'))];
-                    if (tokens == null || tokens.Length != 2)
-                    {
-                        _errors.Add($"Bad data: {csv}");
-                    }
-                    else
-                    {
-                        string city = tokens[0];
-                        city = char.ToUpper(city[0], CultureInfo.InvariantCulture) + city[1..].ToLower(CultureInfo.InvariantCulture);
-                        string state = tokens[1];
-
-                        enrichedPeople.Add(new EnrichedPerson(result.Person, city, state));
-                    }
-                }
-            }
-
-        }
-
-        return enrichedPeople;
+        return new(enrichedPeople, rejected);
     }
 
-    public async Task<string?> BuildEnrichedCsvAsync(IEnumerable<Person> people, CancellationToken cancellationToken)
+    public static async Task<(string? csv, IReadOnlyList<Rejection>? rejections)> BuildEnrichedCsvAsync(
+        IEnumerable<Person> people,
+        int MaxActiveThreads,
+        HttpClientWrapper wrapper,
+        CancellationToken cancellationToken)
     {
-        var enriched = await EnrichPeopleAsync(people, new SemaphoreSlim(4), cancellationToken);
-        if (enriched is null) return null;
+        using var limiter = new SemaphoreSlim(initialCount: MaxActiveThreads);
 
-        var result = enriched.Select(r => r.ToString()).Aggregate((a, b) => $"{a}\n{b}");
+        var enriched = await EnrichPeopleAsync(people, limiter, wrapper, cancellationToken);
 
-        return "FirstName,LastName,EmailAddress,ZipCode,City,State" + "\n" + result;
+        if (enriched is null) return (null, null); // causes to throw?
+
+        var csvs = enriched.EnrichedPeople.Select(p => p.ToCsvRow()).ToList();
+        string csv = string.Join('\n', csvs);
+
+        return ("FirstName,LastName,EmailAddress,ZipCode,City,State" + "\n" + csv, enriched.Rejections);
     }
 
-    public void PrintAndFlushErrors()
-    {
-        foreach (var error in _errors)
-        {
-            _writer.WriteLine(error);
-        }
-
-        _errors.Clear();
-    }
 }

@@ -1,5 +1,6 @@
 namespace Assignment;
 
+/*
 public static class PeopleZipReport
 {
     public const string Header = "FirstName,LastName,EmailAddress,ZipCode,City,State";
@@ -58,4 +59,4 @@ public static class PeopleZipReport
 
         return (DownloadStatus.Success, rows);
     }
-}
+}*/

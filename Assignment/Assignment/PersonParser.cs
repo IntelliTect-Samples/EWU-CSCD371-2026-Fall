@@ -2,81 +2,56 @@
 
 namespace Assignment;
 
-public sealed record Rejection(int LineNumber, string Row, string Reason);
-public sealed class PersonParseResultReport
-{
-    public required IReadOnlyList<Person> People { get; init; }
-    public required IReadOnlyList<Rejection> Rejections { get; init; }
-
-    public int RejectedRowCount => Rejections.Select(r => r.LineNumber).Distinct().Count();
-
-    public IEnumerable<IGrouping<string, Rejection>> RejectionsByReason =>
-        Rejections.GroupBy(r => r.Reason);
-}
 public static partial class PersonParser
 {
-    internal sealed class Rule
-    {
-        public required string ErrorMessage { get; init; }
-        public required Func<string[], bool> Predicate { get; init; }
-    }
-
     [GeneratedRegex(@"^[^@]+@[^@]+\.[^@]+$")]
     private static partial Regex ValidEmail();
 
-    private static readonly Rule[] Rules =
-    [
-        new()
-        {
-            ErrorMessage = "The first name is required",
-            Predicate = fields => !string.IsNullOrWhiteSpace(fields[0])
-        },
-        new()
-        {
-            ErrorMessage = "The last name is required",
-            Predicate = fields => !string.IsNullOrWhiteSpace(fields[1])
-        },
-        new()
-        {
-            ErrorMessage = "The email is required",
-            Predicate = fields => !string.IsNullOrWhiteSpace(fields[2])
-        },
-        new()
-        {
-            ErrorMessage = "The email is must have a valid format",
-            Predicate = fields => ValidEmail().IsMatch(fields[2])
-        },
-        new()
-        {
-            ErrorMessage = "The zip code is required",
-            Predicate = fields => !string.IsNullOrWhiteSpace(fields[3])
-        },
-        new()
-        {
-            ErrorMessage = "The zip code must be 5 digits",
-            Predicate=fields => fields[3].Length == 5
-        }
-    ];
 
     private static string[] SplitFields(string line)
     {
         return line.Split(',', StringSplitOptions.TrimEntries);
     }
 
-    private static List<string> ValidateFields(string[] fields)
+    private static string? ValidateFields(string[] fields)
     {
         if (fields.Length != 4)
         {
-            return ["4 fields expected"];
+            return Reasons.WrongFieldCount;
         }
 
-        List<string> errors = Rules
-            .Where(rule => !rule.Predicate(fields))
-            .Select(rule => rule.ErrorMessage).ToList();
+        if (string.IsNullOrWhiteSpace(fields[0]))
+        {
+            return Reasons.FirstNameRequired;
+        }
 
-        return errors;
+        if (string.IsNullOrWhiteSpace(fields[1]))
+        {
+            return Reasons.LastNameRequired;
+        }
+
+        if (string.IsNullOrWhiteSpace(fields[2]))
+        {
+            return Reasons.EmailRequired;
+        }
+
+        if (!ValidEmail().IsMatch(fields[2]))
+        {
+            return Reasons.EmailInvalidFormat;
+        }
+
+        if (string.IsNullOrWhiteSpace(fields[3]))
+        {
+            return Reasons.ZipRequired;
+        }
+
+        if (fields[3].Length != 5 || !fields[3].All(char.IsAsciiDigit))
+        {
+            return Reasons.ZipInvalidFormat;
+        }
+
+        return null;
     }
-
     private static Person CreatePerson(int lineNumber, string[] fields)
     {
         return new Person(lineNumber, fields[0], fields[1], fields[2], fields[3]);
@@ -95,7 +70,7 @@ public static partial class PersonParser
     /// <param name="line"></param>
     /// <param name="result"></param>
     /// <returns></returns>
-    public static PersonParseResultReport ParseCsv(string csv)
+    public static ParseResult ParseCsv(string csv)
     {
         var rows = csv
             .Split('\n', StringSplitOptions.TrimEntries)
@@ -109,11 +84,10 @@ public static partial class PersonParser
             })
             .ToList();
 
-        var people = rows.Where(row => row.Errors.Count == 0).Select(row => CreatePerson(row.LineNumber, row.Fields)).ToList();
+        var people = rows.Where(row => row.Errors is null).Select(row => CreatePerson(row.LineNumber, row.Fields)).ToList();
+        var rejections = rows.Where(row => row.Errors is not null).Select(row => new Rejection(row.LineNumber, row.Line, row.Errors!)).ToList();
 
-        var rejections = rows.Where(row => row.Errors.Count > 0).SelectMany(row => row.Errors.Select(error => new Rejection(row.LineNumber, row.Line, error))).ToList();
-
-        return new PersonParseResultReport { People = people, Rejections = rejections };
+        return new ParseResult(people, rejections);
     }
 
 

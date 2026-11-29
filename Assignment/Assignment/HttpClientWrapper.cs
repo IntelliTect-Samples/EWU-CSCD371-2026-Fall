@@ -18,40 +18,37 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         linkedCts.CancelAfter(TimeSpan.FromSeconds(30)); // timeout
         var client = httpClientFactory.CreateClient(ClientName);
-        const int maxAttempts = 10;
+        const int maxAttempts = 4;
         for (int attempt = 1; ; attempt++)
         {
             try
             {
                 string body = await client.GetStringAsync(path, linkedCts.Token);
 
-                return string.IsNullOrWhiteSpace(body)
-                    ? new DownloadResult(DownloadStatus.InvalidData)
-                    : new DownloadResult(DownloadStatus.Success, Csv: body);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) // cancellation requested
-            {
-                throw;
-            }
-            catch (OperationCanceledException ex) // timeout
-            {
-                return new DownloadResult(DownloadStatus.Timeout, Error: ex);
-            }
-            catch (HttpRequestException ex) when (attempt < maxAttempts - 1) // waits for an exponentially growing amount of time with jitter, then retries
-            {
-                try
+                if (string.IsNullOrWhiteSpace(body))
                 {
-                    var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt)) + TimeSpan.FromMilliseconds(_jitterer.Next(0, 1000));
-                    await Task.Delay(delay, cancellationToken);
+                    return DownloadResult.Fail(Reasons.EmptyResponse, null);
                 }
-                catch (TaskCanceledException) when (cancellationToken.IsCancellationRequested)
+
+                else
                 {
-                    return new DownloadResult(DownloadStatus.Cancelled, Error: ex);
+                    return DownloadResult.Success(body);
                 }
+
+            }
+
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested) // timeout
+            {
+                return DownloadResult.Fail(Reasons.TimedOut, ex);
+            }
+            catch (HttpRequestException) when (attempt < maxAttempts) // waits for an exponentially growing amount of time with jitter, then retries
+            {
+                var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt)) + TimeSpan.FromMilliseconds(_jitterer.Next(0, 1000));
+                await Task.Delay(delay, cancellationToken);
             }
             catch (HttpRequestException ex)
             {
-                return new DownloadResult(DownloadStatus.Exception, Error: ex);
+                return DownloadResult.Fail(Reasons.RequestFailed, ex);
             }
         }
     }
