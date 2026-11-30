@@ -7,11 +7,11 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
 
     // GET /people/{user} -> CSV of 100 people
     public Task<DownloadResult> DownloadPeopleCsvAsync(string user, CancellationToken cancellationToken = default)
-        => GetAsync($"/people/{Uri.EscapeDataString(user)}?code=Timeout", cancellationToken);
+        => GetAsync($"/people/{Uri.EscapeDataString(user)}", cancellationToken);
 
     // GET /people/zip/{zip} -> one line like "Spokane","WA"
     public Task<DownloadResult> DownloadZipAsync(string zip, CancellationToken cancellationToken = default)
-        => GetAsync($"/people/zip/{Uri.EscapeDataString(zip)}?code=Timeout", cancellationToken);
+        => GetAsync($"/people/zip/{Uri.EscapeDataString(zip)}", cancellationToken);
 
     private async Task<DownloadResult> GetAsync(string path, CancellationToken cancellationToken)
     {
@@ -25,9 +25,9 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
         {
             if (attempt > 1)
             {
-                var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt - 1))
-                    + TimeSpan.FromMilliseconds(Random.Shared.Next(0, 1000)); // backoff with some jitter
-
+                //var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt - 1))
+                //    + TimeSpan.FromMilliseconds(Random.Shared.Next(0, 1000)); // backoff with some jitter
+                var delay = TimeSpan.FromMilliseconds(Random.Shared.Next(0, 1000));
                 await Task.Delay(delay, cancellationToken);
             }
 

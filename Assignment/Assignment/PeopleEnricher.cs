@@ -64,7 +64,7 @@ public class PeopleEnricher
         return new(enrichedPeople, rejected);
     }
 
-    public static async Task<(string? csv, IReadOnlyList<Rejection>? rejections)> BuildEnrichedCsvAsync(
+    public static async Task<(string csv, IReadOnlyList<Rejection> rejections)> BuildEnrichedCsvAsync(
         IEnumerable<Person> people,
         int MaxActiveThreads,
         HttpClientWrapper wrapper,
@@ -73,8 +73,6 @@ public class PeopleEnricher
         using var limiter = new SemaphoreSlim(initialCount: MaxActiveThreads);
 
         var enriched = await EnrichPeopleAsync(people, limiter, wrapper, cancellationToken);
-
-        if (enriched is null) return (null, null); // causes to throw?
 
         var csvs = enriched.EnrichedPeople.Select(p => p.ToCsvRow()).ToList();
         string csv = string.Join('\n', csvs);
