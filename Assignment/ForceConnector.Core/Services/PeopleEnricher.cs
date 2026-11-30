@@ -1,4 +1,6 @@
-﻿using ForceConnector.Core.Interfaces;
+﻿using System.Net;
+
+using ForceConnector.Core.Interfaces;
 using ForceConnector.Core.Models;
 
 namespace ForceConnector.Core.Services;
@@ -11,6 +13,16 @@ public sealed class PeopleEnricher : IPeopleEnricher
     private readonly LocationValidator _locationValidator;
     private readonly ICsvParser _csvParser;
     private const int MaxConcurrentLookups = 10;
+
+    /// <summary>
+    /// The people endpoint's "InvalidData" mode returns a well-formed
+    /// CSV with random ZIP codes swapped in, which cannot be detected
+    /// from a single download. A healthy download is always identical
+    /// while the corrupted ones are random, so the CSV is only trusted
+    /// once the same content has been downloaded twice.
+    /// </summary>
+    private const int MaxPeopleDownloads = 10;
+
     public PeopleEnricher(
     IPeopleClient peopleClient,
     ILocationClient locationClient,
@@ -29,77 +41,117 @@ public sealed class PeopleEnricher : IPeopleEnricher
         CancellationToken cancellationToken)
     {
         string csv =
-            await _peopleClient.DownloadPeopleCsvAsync(
+            await DownloadVerifiedPeopleCsvAsync(
                 user,
                 cancellationToken);
 
         CsvParseResult parseResult =
             _csvParser.ParsePeopleWithRejections(csv);
 
-        IReadOnlyList<Person> people = parseResult.People;
+        var validatedPeople =
+            parseResult.People
+                .Select(person => new
+                {
+                    Person = person,
+                    Errors = _personValidator.GetErrors(person)
+                })
+                .ToList();
 
-        List<Person> validPeople = [];
+        List<Person> validPeople =
+            validatedPeople
+                .Where(validated => validated.Errors.Count == 0)
+                .Select(validated => validated.Person)
+                .ToList();
 
-        List<Rejection> rejections = [.. parseResult.Rejections];
+        List<Rejection> rejections =
+        [
+            .. parseResult.Rejections,
+            .. validatedPeople
+                .Where(validated => validated.Errors.Count > 0)
+                .Select(validated => new Rejection
+                {
+                    Category = RejectionCategories.InvalidPerson,
+                    EmailAddress = validated.Person.EmailAddress,
+                    Reason = string.Join(" ", validated.Errors)
+                })
+        ];
 
-        foreach (Person person in people)
-        {
-            IReadOnlyList<string> errors =
-                _personValidator.GetErrors(person);
-
-            if (errors.Count == 0)
-            {
-                validPeople.Add(person);
-            }
-            else
-            {
-                rejections.Add(
-                    new Rejection
-                    {
-                        EmailAddress =
-                            person.EmailAddress,
-                        Reason = string.Join(" ", errors)
-                    });
-            }
-        }
-
-        SemaphoreSlim semaphore =
+        using SemaphoreSlim semaphore =
             new(MaxConcurrentLookups);
 
-        try
+        // Start the lookups outside of LINQ so the HTTP calls
+        // (side effects) stay out of the queries.
+        List<Task<Location?>> lookups = [];
+
+        foreach (Person person in validPeople)
         {
-            List<Task<EnrichedPerson?>> tasks =
-                validPeople
-                    .Select(person =>
-                        EnrichPersonAsync(
-                            person,
-                            semaphore,
-                            rejections,
-                            cancellationToken))
-                    .ToList();
-
-            EnrichedPerson?[] results =
-                await Task.WhenAll(tasks);
-
-            List<EnrichedPerson> enrichedPeople =
-                results
-                    .Where(p => p is not null)
-                    .Cast<EnrichedPerson>()
-                    .ToList();
-
-            return new EnrichmentResult
-            {
-                People = enrichedPeople,
-                Rejections = rejections
-            };
+            lookups.Add(
+                LookupLocationAsync(
+                    person,
+                    semaphore,
+                    rejections,
+                    cancellationToken));
         }
-        finally
+
+        Location?[] locations =
+            await Task.WhenAll(lookups);
+
+        List<EnrichedPerson> enrichedPeople =
+            validPeople
+                .Zip(locations)
+                .Where(pair => pair.Second is not null)
+                .Select(pair => new EnrichedPerson
+                {
+                    FirstName = pair.First.FirstName,
+                    LastName = pair.First.LastName,
+                    EmailAddress = pair.First.EmailAddress,
+                    ZipCode = pair.First.ZipCode,
+                    City = pair.Second!.City,
+                    State = pair.Second.State
+                })
+                .ToList();
+
+        return new EnrichmentResult
         {
-            semaphore.Dispose();
-        }
+            People = enrichedPeople,
+            Rejections = rejections
+        };
     }
 
-    private async Task<EnrichedPerson?> EnrichPersonAsync(
+    private async Task<string> DownloadVerifiedPeopleCsvAsync(
+        string user,
+        CancellationToken cancellationToken)
+    {
+        // Failures that survive the retry policy propagate, so a run
+        // that cannot get the people CSV fails instead of producing
+        // a partial or empty file.
+        HashSet<string> seen = new(StringComparer.Ordinal);
+
+        for (int download = 1;
+            download <= MaxPeopleDownloads;
+            download++)
+        {
+            string csv =
+                await RetryPolicy.ExecuteAsync(
+                    () => _peopleClient.DownloadPeopleCsvAsync(
+                        user,
+                        cancellationToken),
+                    cancellationToken);
+
+            // Any repeat counts, not just back-to-back ones, so a
+            // corrupted download in between does not reset the check.
+            if (!seen.Add(csv))
+            {
+                return csv;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"No two of {MaxPeopleDownloads} downloads of the people CSV " +
+            "matched, so it could not be verified.");
+    }
+
+    private async Task<Location?> LookupLocationAsync(
         Person person,
         SemaphoreSlim semaphore,
         List<Rejection> rejections,
@@ -123,86 +175,84 @@ public sealed class PeopleEnricher : IPeopleEnricher
 
             if (errors.Count > 0)
             {
-                lock (rejections)
-                {
-                    rejections.Add(
-                        new Rejection
-                        {
-                            EmailAddress =
-                                person.EmailAddress,
-                            Reason = string.Join(" ", errors)
-                        });
-                }
+                AddRejection(
+                    rejections,
+                    person,
+                    RejectionCategories.InvalidLocation,
+                    string.Join(" ", errors));
 
                 return null;
             }
 
-            return new EnrichedPerson
-            {
-                FirstName = person.FirstName,
-                LastName = person.LastName,
-                EmailAddress = person.EmailAddress,
-                ZipCode = person.ZipCode,
-                City = location.City,
-                State = location.State
-            };
+            return location;
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            AddRejection(
+                rejections,
+                person,
+                RejectionCategories.ZipNotFound,
+                $"ZIP code {person.ZipCode} was not found.");
+
+            return null;
         }
         catch (HttpRequestException ex)
         {
-            lock (rejections)
-            {
-                rejections.Add(
-                    new Rejection
-                    {
-                        EmailAddress =
-                            person.EmailAddress,
-                        Reason =
-                            $"ZIP lookup failed for ZIP " +
-                            $"{person.ZipCode}: {ex.Message}"
-                    });
-            }
+            AddRejection(
+                rejections,
+                person,
+                RejectionCategories.LookupFailed,
+                $"ZIP lookup failed for ZIP " +
+                $"{person.ZipCode}: {ex.Message}");
 
             return null;
         }
         catch (OperationCanceledException)
             when (!cancellationToken.IsCancellationRequested)
         {
-            lock (rejections)
-            {
-                rejections.Add(
-                new Rejection
-                {
-                EmailAddress = person.EmailAddress,
-                Reason =
-                    $"ZIP lookup timed out for ZIP " +
-                    $"{person.ZipCode}"
-                });
-            }
+            AddRejection(
+                rejections,
+                person,
+                RejectionCategories.LookupTimedOut,
+                $"ZIP lookup timed out for ZIP " +
+                $"{person.ZipCode}");
 
             return null;
         }
         catch (InvalidDataException ex)
         {
-            lock (rejections)
-            {
-
-                rejections.Add(
-                    new Rejection
-                    {
-                        EmailAddress =
-                            person.EmailAddress,
-                        Reason =
-                            $"Location service returned invalid data " +
-                            $"for ZIP {person.ZipCode}: " +
-                            $"{ex.Message}"
-                    });
-            }
+            AddRejection(
+                rejections,
+                person,
+                RejectionCategories.InvalidLocation,
+                $"Location service returned invalid data " +
+                $"for ZIP {person.ZipCode}: " +
+                $"{ex.Message}");
 
             return null;
         }
         finally
         {
             semaphore.Release();
+        }
+    }
+
+    private static void AddRejection(
+        List<Rejection> rejections,
+        Person person,
+        string category,
+        string reason)
+    {
+        lock (rejections)
+        {
+            rejections.Add(
+                new Rejection
+                {
+                    Category = category,
+                    EmailAddress = person.EmailAddress,
+                    Reason = reason
+                });
         }
     }
 }

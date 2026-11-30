@@ -1,0 +1,31 @@
+{
+  "openapi": "3.0.1",
+  "info": { "title": "MayhemMarmot | v1", "version": "1.0.0" },
+  "servers": [ { "url": "https://mayhem-marmot-api.livelystone-63fe914c.westus.azurecontainerapps.io" } ],
+  "paths": {
+    "/people/{user}": {
+      "get": {
+        "tags": [ "MayhemMarmot" ],
+        "operationId": "GetPeople",
+        "parameters": [
+          { "name": "user", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "code", "in": "query", "schema": { "$ref": "#/components/schemas/ChaosModes" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } } }
+      }
+    },
+    "/people/zip/{zip}": {
+      "get": {
+        "tags": [ "MayhemMarmot" ],
+        "operationId": "GetZip",
+        "parameters": [
+          { "name": "zip", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "code", "in": "query", "schema": { "$ref": "#/components/schemas/ChaosModes" } }
+        ],
+        "responses": { "200": { "description": "OK", "content": { "text/csv": { "schema": { "type": "string", "format": "binary" } } } } }
+      }
+    }
+  },
+  "components": { "schemas": { "ChaosModes": { "type": "integer" } } },
+  "tags": [ { "name": "MayhemMarmot" } ]
+}

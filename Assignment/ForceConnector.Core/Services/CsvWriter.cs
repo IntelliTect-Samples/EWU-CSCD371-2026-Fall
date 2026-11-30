@@ -1,4 +1,5 @@
 ﻿using System.Text;
+
 using ForceConnector.Core.Models;
 
 namespace ForceConnector.Core.Services;

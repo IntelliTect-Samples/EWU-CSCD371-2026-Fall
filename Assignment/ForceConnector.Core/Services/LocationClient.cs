@@ -1,19 +1,27 @@
-﻿
-using ForceConnector.Core.Interfaces;
+﻿using System.Net;
 
+using ForceConnector.Core.Generated;
+using ForceConnector.Core.Interfaces;
 using ForceConnector.Core.Models;
 
 namespace ForceConnector.Core.Services;
 /// <summary>
-/// Retrieves city and state information.
+/// Retrieves city and state information using the
+/// NSwag-generated <see cref="IMayhemMarmotClient"/>.
 /// </summary>
 public sealed class LocationClient : ILocationClient
 {
-    private readonly HttpClient _httpClient;
+    private readonly IMayhemMarmotClient _apiClient;
+    private readonly TimeSpan _requestTimeout;
 
-    public LocationClient(HttpClient httpClient)
+    public LocationClient(
+        IMayhemMarmotClient apiClient,
+        TimeSpan? requestTimeout = null)
     {
-        _httpClient = httpClient;
+        ArgumentNullException.ThrowIfNull(apiClient);
+
+        _apiClient = apiClient;
+        _requestTimeout = requestTimeout ?? ApiResponseReader.DefaultRequestTimeout;
     }
 
     public async Task<Location> LookupAsync(
@@ -22,12 +30,36 @@ public sealed class LocationClient : ILocationClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(zipCode);
 
-        string endpoint = $"/people/zip/{zipCode}";
+        string csv;
 
-        string csv =
-            await _httpClient.GetStringAsync(
-                endpoint,
-                cancellationToken);
+        // A per-request timeout so a hung request becomes an
+        // OperationCanceledException that the retry policy can retry,
+        // while the caller's token still cancels everything.
+        using (CancellationTokenSource timeout =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken))
+        {
+            timeout.CancelAfter(_requestTimeout);
+
+            try
+            {
+                using FileResponse response =
+                    await _apiClient.GetZipAsync(
+                        zipCode,
+                        cancellationToken: timeout.Token);
+
+                csv = await ApiResponseReader.ReadBodyAsync(
+                    response,
+                    timeout.Token);
+            }
+            catch (ApiException ex)
+            {
+                throw new HttpRequestException(
+                    $"Location endpoint returned HTTP {ex.StatusCode}.",
+                    ex,
+                    (HttpStatusCode)ex.StatusCode);
+            }
+        }
 
         IReadOnlyList<IReadOnlyList<string>> records =
             CsvRecordParser.Parse(csv);

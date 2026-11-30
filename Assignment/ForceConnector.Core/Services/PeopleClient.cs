@@ -1,21 +1,27 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using System.Net;
 
+using ForceConnector.Core.Generated;
 using ForceConnector.Core.Interfaces;
 
 namespace ForceConnector.Core.Services;
 
 /// <summary>
-/// Downloads the people CSV from the API.
+/// Downloads the people CSV from the API using the
+/// NSwag-generated <see cref="IMayhemMarmotClient"/>.
 /// </summary>
 public sealed class PeopleClient : IPeopleClient
 {
-    private readonly HttpClient _httpClient;
+    private readonly IMayhemMarmotClient _apiClient;
+    private readonly TimeSpan _requestTimeout;
 
-    public PeopleClient(HttpClient httpClient)
+    public PeopleClient(
+        IMayhemMarmotClient apiClient,
+        TimeSpan? requestTimeout = null)
     {
-        _httpClient = httpClient;
+        ArgumentNullException.ThrowIfNull(apiClient);
+
+        _apiClient = apiClient;
+        _requestTimeout = requestTimeout ?? ApiResponseReader.DefaultRequestTimeout;
     }
 
     public async Task<string> DownloadPeopleCsvAsync(
@@ -24,10 +30,31 @@ public sealed class PeopleClient : IPeopleClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(user);
 
-        string endpoint = $"/people/{user}";
+        // A per-request timeout so a hung request becomes an
+        // OperationCanceledException that the retry policy can retry,
+        // while the caller's token still cancels everything.
+        using CancellationTokenSource timeout =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+        timeout.CancelAfter(_requestTimeout);
 
-        return await _httpClient.GetStringAsync(
-            endpoint,
-            cancellationToken);
+        try
+        {
+            using FileResponse response =
+                await _apiClient.GetPeopleAsync(
+                    user,
+                    cancellationToken: timeout.Token);
+
+            return await ApiResponseReader.ReadBodyAsync(
+                response,
+                timeout.Token);
+        }
+        catch (ApiException ex)
+        {
+            throw new HttpRequestException(
+                $"People endpoint returned HTTP {ex.StatusCode}.",
+                ex,
+                (HttpStatusCode)ex.StatusCode);
+        }
     }
 }

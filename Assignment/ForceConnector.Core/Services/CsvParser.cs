@@ -51,6 +51,7 @@ public sealed class CsvParser : ICsvParser
                 rejections.Add(
                     new Rejection
                     {
+                        Category = RejectionCategories.MalformedRow,
                         EmailAddress = fields.Count > 2
                             ? fields[2].Trim()
                             : string.Empty,

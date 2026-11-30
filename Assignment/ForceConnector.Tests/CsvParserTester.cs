@@ -72,4 +72,56 @@ public sealed class CsvParserTests
         Assert.AreEqual("Mateo, Jr.", people[0].FirstName);
         Assert.AreEqual("mateo+test@example.com", people[0].EmailAddress);
     }
+
+    [TestMethod]
+    public void ParsePeopleThrowsInvalidDataForUnterminatedQuote()
+    {
+        CsvParser parser = new();
+
+        Assert.Throws<InvalidDataException>(
+            () => parser.ParsePeople(
+                "FirstName,LastName,EmailAddress,ZipCode\n" +
+                "\"Mateo,Edwards,mateo@test.com,99201\n"));
+    }
+
+    [TestMethod]
+    public void ParsePeopleUnescapesDoubledQuotes()
+    {
+        CsvParser parser = new();
+
+        IReadOnlyList<Person> people = parser.ParsePeople(
+            "FirstName,LastName,EmailAddress,ZipCode\n" +
+            "\"Mateo \"\"Teo\"\"\",Edwards,mateo@test.com,99201\n");
+
+        Assert.AreEqual("Mateo \"Teo\"", people[0].FirstName);
+    }
+
+    [TestMethod]
+    public void ParsePeopleThrowsForHeaderOnly()
+    {
+        CsvParser parser = new();
+
+        Assert.Throws<InvalidDataException>(
+            () => parser.ParsePeople(
+                "FirstName,LastName,EmailAddress,ZipCode\n"));
+    }
+
+    [TestMethod]
+    public void ParsePeopleCategorizesMalformedRows()
+    {
+        CsvParser parser = new();
+
+        CsvParseResult result = parser.ParsePeopleWithRejections(
+            "FirstName,LastName,EmailAddress,ZipCode\n" +
+            "Too,Many,columns@test.com,99201,Extra\n");
+
+        Assert.IsEmpty(result.People);
+        Assert.HasCount(1, result.Rejections);
+        Assert.AreEqual(
+            RejectionCategories.MalformedRow,
+            result.Rejections[0].Category);
+        Assert.AreEqual(
+            "columns@test.com",
+            result.Rejections[0].EmailAddress);
+    }
 }

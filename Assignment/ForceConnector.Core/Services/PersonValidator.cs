@@ -1,6 +1,7 @@
-﻿using ForceConnector.Core.Interfaces;
+﻿using System.Text.RegularExpressions;
+
+using ForceConnector.Core.Interfaces;
 using ForceConnector.Core.Models;
-using System.Text.RegularExpressions;
 
 namespace ForceConnector.Core.Services;
 
