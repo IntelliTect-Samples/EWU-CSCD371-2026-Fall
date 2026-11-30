@@ -55,7 +55,7 @@ public class HttpClientWrapperTests
 
         DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
 
-        Assert.IsTrue(result.IsSuccess);
+        Assert.IsFalse(result.IsSuccess);
     }
 
     // ---------- Exception: HTTP status codes and network failures ----------
@@ -83,8 +83,9 @@ public class HttpClientWrapperTests
 
         DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
 
-        Assert.IsTrue(result.IsSuccess);
+        Assert.IsFalse(result.IsSuccess);
         Assert.IsNotNull(result.Error);
+        Assert.AreEqual(Reasons.RequestFailed, result.FailReason);
     }
 
     [TestMethod]
@@ -95,18 +96,19 @@ public class HttpClientWrapperTests
 
         DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben");
 
-        Assert.IsTrue(result.IsSuccess);
+        Assert.IsFalse(result.IsSuccess);
         Assert.AreSame(boom, result.Error);   // original preserved for logging
     }
 
     [TestMethod]
-    public async Task DownloadZipAsyncUnexpectedExceptionReturnsException()
+    public async Task DownloadZipAsyncUnexpectedExceptionThrows()
     {
-        var handler = new FakeHandler((_, _) => throw new InvalidOperationException("bug"));
+        var invalidException = new InvalidOperationException("bug");
+        var handler = new FakeHandler((_, _) => throw invalidException);
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Http.Wrapper(handler).DownloadZipAsync("99223"));
 
-        Assert.IsTrue(result.IsSuccess);
+        Assert.AreSame(invalidException, exception);
     }
 
     // ---------- Timeout: cancellation NOT requested by the caller ----------
@@ -132,7 +134,8 @@ public class HttpClientWrapperTests
 
         DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
 
-        Assert.IsTrue(result.IsSuccess);
+        Assert.IsFalse(result.IsSuccess);
+        Assert.AreEqual(Reasons.TimedOut, result.FailReason);
     }
 
     // ---------- Cancellation: caller cancels the token ----------
@@ -144,10 +147,7 @@ public class HttpClientWrapperTests
         cts.Cancel();
         var handler = new FakeHandler((_, ct) => Task.FromResult(Http.Ok("a,b")));
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben", cts.Token);
-
-        Assert.IsTrue(result.IsSuccess);
-        Assert.IsNull(result.Error);   // cancellation is not an error
+        await Assert.ThrowsAsync<TaskCanceledException>(() => Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben", cts.Token));
     }
 
     [TestMethod]
