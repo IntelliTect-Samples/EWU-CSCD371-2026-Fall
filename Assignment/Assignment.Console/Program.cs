@@ -17,13 +17,14 @@ using ServiceProvider provider = services.BuildServiceProvider();
 var httpClientWrapper = provider.GetRequiredService<HttpClientWrapper>();
 
 //CancellationToken token = CancellationToken.None; //todo: implement cancelation token if needed
-using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 CancellationToken token = cts.Token;
 //hard-coding the user 
 var user = "JohnM";
 
 Importer importer = new(httpClientWrapper);
 var people = await importer.ImportPeopleAsync(user, token);
+
 
 var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(people.People, 5, httpClientWrapper, token);
 
