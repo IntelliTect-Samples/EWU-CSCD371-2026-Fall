@@ -9,11 +9,6 @@ public enum DownloadStatus
     Exception
 }
 
-//public sealed record DownloadResult(
-//    DownloadStatus Status,
-//    string? Csv = null,
-//    Exception? Error = null);
-
 public sealed class DownloadResult
 {
     public string? Csv { get; }

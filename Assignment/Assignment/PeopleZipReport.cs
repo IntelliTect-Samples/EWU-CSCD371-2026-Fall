@@ -1,5 +1,9 @@
 namespace Assignment;
 
+public class PeopleZipReport
+{
+
+}
 /*
 public static class PeopleZipReport
 {
