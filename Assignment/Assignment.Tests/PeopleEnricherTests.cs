@@ -6,11 +6,8 @@ namespace Assignment.Tests;
 [TestClass]
 public sealed class PeopleEnricherTests
 {
-    private const string Header = "FirstName,LastName,EmailAddress,ZipCode,City,State";
-
     private static Person MakePerson(int line, string zip = "99201") =>
         new(line, "John", "Doe", "john@aol.com", zip);
-
 
     [TestMethod]
     public async Task BuildDownloadFailsRejectsWithWrapperReason()
@@ -18,11 +15,11 @@ public sealed class PeopleEnricherTests
         var person = MakePerson(2);
         var handler = new FakeHandler((_, _) => Task.FromResult(Http.Status(HttpStatusCode.InternalServerError)));
 
-        var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(
+        var (people, rejections) = await PeopleEnricher.EnrichPeopleAsync(
             [person], 1, Http.Wrapper(handler), CancellationToken.None);
 
-        Assert.AreEqual(Header + "\n", csv);
-        Assert.HasCount(1, rejections);
+        Assert.IsEmpty(people);
+        Assert.AreEqual(1, rejections.Count);
         Assert.AreEqual(new Rejection(2, person.ToCsvRow(), Reasons.RequestFailed), rejections[0]);
     }
 
@@ -30,46 +27,46 @@ public sealed class PeopleEnricherTests
     public async Task BuildValidLocationProducesEnrichedRow()
     {
         var person = MakePerson(2);
-        var expectedRow = new EnrichedPerson(person, new("Spokane", "WA")).ToCsvRow();
+        var expected = new EnrichedPerson(person, new("Spokane", "WA"));
         var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("\"Spokane\",\"WA\"")));
 
-        var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(
+        var (people, rejections) = await PeopleEnricher.EnrichPeopleAsync(
             [person], 1, Http.Wrapper(handler), CancellationToken.None);
 
         Assert.IsEmpty(rejections);
-        Assert.AreEqual(Header + "\n" + expectedRow, csv);
-        Assert.HasCount(1, handler.Paths);
+        Assert.AreEqual(1, people.Count);
+        Assert.AreEqual(expected.ToCsvRow(), people[0].ToCsvRow());
+        Assert.AreEqual(1, handler.Paths.Count);
         Assert.AreEqual("/people/zip/99201", handler.Paths[0]);
     }
 
     [TestMethod]
-    [DataRow("Spokane", "requires 2 tokens")]
-    [DataRow(",WA", "city is missing")]
-    [DataRow("Spokane,", "state is missing")]
-    [DataRow("Spokane,Washington", "invalid state (should be only 2 characters)")]
+    [DataRow("Spokane", "Location must contain exactly two comma-separated values.")]
+    [DataRow(",WA", "City is required.")]
+    [DataRow("Spokane,", "State is required.")]
+    [DataRow("Spokane,Washington", "State must be a 2-letter code.")]
     public async Task BuildUnparseableLocationRejectsWithParserError(string locationCsv, string expectedError)
     {
         var person = MakePerson(3);
         var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok(locationCsv)));
 
-        var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(
+        var (people, rejections) = await PeopleEnricher.EnrichPeopleAsync(
             [person], 1, Http.Wrapper(handler), CancellationToken.None);
 
-        Assert.AreEqual(Header + "\n", csv);
-        // Note: this path uses person.ToString(), the failure path uses person.ToCsvRow().
-        Assert.HasCount(1, rejections);
-        Assert.AreEqual(new Rejection(3, person.ToString(), expectedError), rejections[0]);
+        Assert.IsEmpty(people);
+        Assert.AreEqual(1, rejections.Count);
+        Assert.AreEqual(new Rejection(3, person.ToCsvRow(), expectedError), rejections[0]);
     }
 
     [TestMethod]
-    public async Task BuildNoPeopleReturnsHeaderOnlyAndNeverDownloads()
+    public async Task BuildNoPeopleReturnsEmptyAndNeverDownloads()
     {
         var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("Spokane,WA")));
 
-        var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(
+        var (people, rejections) = await PeopleEnricher.EnrichPeopleAsync(
             [], 1, Http.Wrapper(handler), CancellationToken.None);
 
-        Assert.AreEqual(Header + "\n", csv);
+        Assert.IsEmpty(people);
         Assert.IsEmpty(rejections);
         Assert.IsEmpty(handler.Paths);
     }
@@ -94,7 +91,7 @@ public sealed class PeopleEnricherTests
             });
         });
 
-        var (csv, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(
+        var (people, rejections) = await PeopleEnricher.EnrichPeopleAsync(
             [p1, p2, p3, p4], 1, Http.Wrapper(handler), CancellationToken.None);
 
         var expectedRows = new[]
@@ -102,12 +99,12 @@ public sealed class PeopleEnricherTests
             new EnrichedPerson(p1, new("Spokane", "WA")).ToCsvRow(),
             new EnrichedPerson(p4, new("Cheney", "WA")).ToCsvRow(),
         };
-        Assert.AreEqual(Header + "\n" + string.Join('\n', expectedRows), csv);
+        CollectionAssert.AreEqual(expectedRows, people.Select(p => p.ToCsvRow()).ToArray());
 
         var expectedRejections = new[]
         {
             new Rejection(3, p2.ToCsvRow(), Reasons.RequestFailed),
-            new Rejection(4, p3.ToString(), "requires 2 tokens"),
+            new Rejection(4, p3.ToCsvRow(), "Location must contain exactly two comma-separated values."),
         };
         CollectionAssert.AreEqual(expectedRejections, rejections.ToArray());
     }
@@ -127,7 +124,7 @@ public sealed class PeopleEnricherTests
 
         var people = Enumerable.Range(2, 4).Select(i => MakePerson(i)).ToList();
 
-        var (_, rejections) = await PeopleEnricher.BuildEnrichedCsvAsync(
+        var (_, rejections) = await PeopleEnricher.EnrichPeopleAsync(
             people, 1, Http.Wrapper(handler), CancellationToken.None);
 
         Assert.IsEmpty(rejections);
@@ -141,9 +138,8 @@ public sealed class PeopleEnricherTests
         cts.Cancel();
         var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("Spokane,WA")));
 
-        // ThrowsAsync (not ThrowsExactlyAsync) so TaskCanceledException also passes.
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            PeopleEnricher.BuildEnrichedCsvAsync([MakePerson(2)], 1, Http.Wrapper(handler), cts.Token));
+            PeopleEnricher.EnrichPeopleAsync([MakePerson(2)], 1, Http.Wrapper(handler), cts.Token));
 
         Assert.IsEmpty(handler.Paths);
     }
@@ -151,14 +147,12 @@ public sealed class PeopleEnricherTests
     [TestMethod]
     public async Task BuildUnexpectedExceptionPropagatesAndReleasesLimiter()
     {
-        // limit = 1 with two people: if the first failure didn't release the
-        // semaphore in `finally`, the second download would hang forever.
         var handler = new FakeHandler((_, _) => throw new InvalidOperationException("boom"));
 
-        var task = PeopleEnricher.BuildEnrichedCsvAsync(
+        var task = PeopleEnricher.EnrichPeopleAsync(
             [MakePerson(2), MakePerson(3)], 1, Http.Wrapper(handler), CancellationToken.None);
 
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => task.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.HasCount(2, handler.Paths);
+        Assert.AreEqual(2, handler.Paths.Count);
     }
 }

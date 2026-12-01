@@ -4,7 +4,7 @@ namespace Assignment.Tests;
 
 // NOTE: the two failure tests wait on HttpClientWrapper's real retry jitter (up to ~3 seconds each).
 [TestClass]
-public sealed class ImporterTests
+public sealed class ParserTests
 {
     private const string Header = "First,Last,Email,Zip";
 

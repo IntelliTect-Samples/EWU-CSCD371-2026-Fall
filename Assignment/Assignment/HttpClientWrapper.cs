@@ -1,4 +1,4 @@
-namespace Assignment;
+﻿namespace Assignment;
 
 public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory,
     int maxAttempts = 4,
