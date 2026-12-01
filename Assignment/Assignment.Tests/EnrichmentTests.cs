@@ -39,7 +39,7 @@ public class EnrichmentTests
 
             try
             {
-                await gate.WaitAsync(TimeSpan.FromSeconds(5));
+                await gate.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
                 return Http.Ok("\"Spokane\",\"WA\"");
             }
             finally
@@ -69,12 +69,12 @@ public class EnrichmentTests
         using var handler = new FakeHandler((request, _) =>
         {
             string path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/77960"))
+            if (path.EndsWith("/77960", StringComparison.Ordinal))
             {
                 return Task.FromResult(Http.Ok("NotAValidLocation"));
             }
 
-            else if (path.EndsWith("/09855"))
+            else if (path.EndsWith("/09855", StringComparison.Ordinal))
             {
                 return Task.FromResult(Http.Status(HttpStatusCode.InternalServerError));
             }
