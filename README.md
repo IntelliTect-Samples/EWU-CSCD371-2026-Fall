@@ -53,8 +53,8 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 
 ### 3. Statistics
 
-- Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ❌✔
-- Update the counts with `Interlocked`, not `++`. ❌✔
+- Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ✔
+- Update the counts with `Interlocked`, not `++`. ✔
 
 ### 4. Exception handling
 
