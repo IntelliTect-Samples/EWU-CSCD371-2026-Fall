@@ -70,4 +70,60 @@ public sealed class ZipLookupCacheTests
         Assert.AreSame(first, second);
         Assert.AreEqual(1, lookup.CallCount);
     }
+
+    [TestMethod]
+    public void NewCache_HasZeroHitsAndMisses()
+    {
+        ZipLookupCache cache = new(new GatedZipLookup());
+
+        Assert.AreEqual(0, cache.Hits);
+        Assert.AreEqual(0, cache.Misses);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_RequestsWhileLookupInFlight_CountAsHits()
+    {
+        GatedZipLookup lookup = new();
+        ZipLookupCache cache = new(lookup);
+
+        Task<Location> first = cache.GetAsync("99201");
+        Task<Location> second = cache.GetAsync("99201");
+        Task<Location> third = cache.GetAsync("99201");
+
+        // Checked before the gate opens: in-flight requests are already hits.
+        Assert.AreEqual(1, cache.Misses);
+        Assert.AreEqual(2, cache.Hits);
+
+        lookup.GateFor("99201").SetResult(Spokane);
+        await Task.WhenAll(first, second, third);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_RequestAfterLookupCompletes_CountsAsHit()
+    {
+        GatedZipLookup lookup = new();
+        ZipLookupCache cache = new(lookup);
+        lookup.GateFor("99201").SetResult(Spokane);
+
+        await cache.GetAsync("99201");
+        await cache.GetAsync("99201");
+
+        Assert.AreEqual(1, cache.Misses);
+        Assert.AreEqual(1, cache.Hits);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_DifferentZips_EachCountAsMiss()
+    {
+        GatedZipLookup lookup = new();
+        ZipLookupCache cache = new(lookup);
+        lookup.GateFor("99201").SetResult(Spokane);
+        lookup.GateFor("98101").SetResult(Seattle);
+
+        await cache.GetAsync("99201");
+        await cache.GetAsync("98101");
+
+        Assert.AreEqual(2, cache.Misses);
+        Assert.AreEqual(0, cache.Hits);
+    }
 }
