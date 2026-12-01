@@ -1,14 +1,5 @@
 namespace Assignment;
 
-public enum DownloadStatus
-{
-    Success, //default
-    Cancelled,
-    Timeout,
-    InvalidData,
-    Exception
-}
-
 public sealed class DownloadResult
 {
     public string? Csv { get; }
