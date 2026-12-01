@@ -8,7 +8,7 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory,
     public const string ClientName = "MayhemMarmotApi";
 
     private readonly TimeSpan _attemptTimeout = attemptTimeout ?? TimeSpan.FromSeconds(5);
-    private readonly TimeSpan _baseDelay = baseDelay ?? TimeSpan.FromMilliseconds(250);
+    private readonly TimeSpan _baseDelay = baseDelay ?? TimeSpan.FromMilliseconds(25);
 
 
 
