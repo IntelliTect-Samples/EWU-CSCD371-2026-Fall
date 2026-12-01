@@ -25,8 +25,7 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
         {
             if (attempt > 1)
             {
-                var delay = TimeSpan.FromMilliseconds(250 * Math.Pow(2, attempt - 1))
-                    + TimeSpan.FromMilliseconds(_jitterer.Next(0, 1000)); // backoff with some jitter
+                var delay = TimeSpan.FromMilliseconds(_jitterer.Next(0, 1000)); // backoff with some jitter
                 await Task.Delay(delay, cancellationToken);
             }
 
