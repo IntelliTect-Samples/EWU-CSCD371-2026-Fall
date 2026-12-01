@@ -1,0 +1,19 @@
+namespace Assignment;
+
+public sealed class DownloadResult
+{
+    public string? Csv { get; }
+    public string? FailReason { get; }
+    public Exception? Error { get; }
+
+    private DownloadResult(string? csv, string? failReason, Exception? error)
+    {
+        Csv = csv;
+        FailReason = failReason;
+        Error = error;
+    }
+
+    public static DownloadResult Success(string csv) => new(csv, null, null);
+    public static DownloadResult Fail(string failReason, Exception? error) => new(null, failReason, error);
+    public bool IsSuccess => Csv != null;
+}

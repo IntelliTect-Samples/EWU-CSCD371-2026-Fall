@@ -1,0 +1,63 @@
+﻿namespace Assignment;
+
+public class PeopleEnricher
+{
+    private static (EnrichedPerson?, Rejection?) Enrich(Person person, DownloadResult downloadResult)
+    {
+        if (!downloadResult.IsSuccess)
+        {
+            return (null, new Rejection(person.LineNumber, person.ToCsvRow(), downloadResult.FailReason ?? Reasons.RequestFailed));
+        }
+
+        var parseResult = LocationParser.ParseLocation(downloadResult.Csv!); //this can't be null
+
+        if (parseResult.Place is var (city, state))
+        {
+            EnrichedPerson enriched = new(person, new(city, state));
+            return (enriched, null);
+        }
+
+        Rejection rejection = new(person.LineNumber, person.ToCsvRow(), parseResult.Error ?? Reasons.ZipLookupInvalidData);
+        return (null, rejection);
+    }
+
+    private static async Task<(Person, DownloadResult)> DownloadCityState(Person person, SemaphoreSlim limiter, HttpClientWrapper wrapper, CancellationToken cancellationToken)
+    {
+        await limiter.WaitAsync(cancellationToken);
+        try
+        {
+            DownloadResult result = await wrapper.DownloadZipAsync(person.ZipCode, cancellationToken);
+            return (person, result);
+        }
+        finally
+        {
+            limiter.Release();
+        }
+    }
+
+    public static async Task<EnrichmentResult> EnrichPeopleAsync(
+        IEnumerable<Person> people,
+        int maxInFlight,
+        HttpClientWrapper wrapper,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxInFlight, 1);
+        using var limiter = new SemaphoreSlim(maxInFlight);
+
+        List<Task<(Person Person, DownloadResult Download)>> tasks = [];
+
+        foreach (Person person in people)
+        {
+            tasks.Add(DownloadCityState(person, limiter, wrapper, cancellationToken));
+        }
+
+        var results = await Task.WhenAll(tasks);
+
+        var enrichedResults = results.Select(result => Enrich(result.Person, result.Download)).ToList();
+        var enrichedPeople = enrichedResults.Select(enriched => enriched.Item1).OfType<EnrichedPerson>().ToList();
+        var rejected = enrichedResults.Select(enriched => enriched.Item2).OfType<Rejection>().ToList();
+
+        return new(enrichedPeople, rejected);
+    }
+
+}
