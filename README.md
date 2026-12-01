@@ -58,10 +58,10 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 
 ### 4. Exception handling
 
-- If a lookup fails, every caller waiting on it observes the **same exception instance**, unwrapped (not an `AggregateException`). ❌✔
-- Failed lookups are **not** cached. The next request for that ZIP code tries again. ❌✔
-- This must hold whether `IZipLookup` returns a faulted task **or** throws before it returns a task. Waiters must never hang. ❌✔
-- Validate arguments as in Assignment 8, with the correct parameter names. ❌✔
+- If a lookup fails, every caller waiting on it observes the **same exception instance**, unwrapped (not an `AggregateException`). ✔
+- Failed lookups are **not** cached. The next request for that ZIP code tries again. ✔
+- This must hold whether `IZipLookup` returns a faulted task **or** throws before it returns a task. Waiters must never hang. ✔
+- Validate arguments as in Assignment 8, with the correct parameter names. ✔
 
 ### 5. Cancellation
 

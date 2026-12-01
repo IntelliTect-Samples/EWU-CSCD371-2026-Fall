@@ -126,4 +126,106 @@ public sealed class ZipLookupCacheTests
         Assert.AreEqual(2, cache.Misses);
         Assert.AreEqual(0, cache.Hits);
     }
+
+    [TestMethod]
+    public async Task GetAsync_LookupFaults_AllWaitersGetSameUnwrappedException()
+    {
+        GatedZipLookup lookup = new();
+        ZipLookupCache cache = new(lookup);
+        InvalidOperationException expected = new("lookup failed");
+
+        Task<Location> first = cache.GetAsync("99201");
+        Task<Location> second = cache.GetAsync("99201");
+
+        lookup.GateFor("99201").SetException(expected);
+
+        InvalidOperationException firstEx = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => first);
+        InvalidOperationException secondEx = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => second);
+        Assert.AreSame(expected, firstEx);
+        Assert.AreSame(expected, secondEx);
+        Assert.AreEqual(1, lookup.CallCount);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_LookupThrowsSynchronously_TaskFaultsInsteadOfHanging()
+    {
+        InvalidOperationException expected = new("thrown before returning a task");
+        DelegateZipLookup lookup = new(_ => throw expected);
+        ZipLookupCache cache = new(lookup);
+
+        Task<Location> task = cache.GetAsync("99201");
+
+        Assert.IsTrue(task.IsFaulted);
+        InvalidOperationException actual = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => task);
+        Assert.AreSame(expected, actual);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_AfterFaultedLookup_RetriesAndCachesSuccess()
+    {
+        int calls = 0;
+        DelegateZipLookup lookup = new(_ => ++calls == 1
+            ? Task.FromException<Location>(new InvalidOperationException("first try fails"))
+            : Task.FromResult(Spokane));
+        ZipLookupCache cache = new(lookup);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => cache.GetAsync("99201"));
+        Location retry = await cache.GetAsync("99201");
+        Location cached = await cache.GetAsync("99201");
+
+        Assert.AreSame(Spokane, retry);
+        Assert.AreSame(Spokane, cached);
+        Assert.AreEqual(2, lookup.CallCount);
+        Assert.AreEqual(2, cache.Misses);
+        Assert.AreEqual(1, cache.Hits);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_AfterSynchronousThrow_RetriesLookup()
+    {
+        int calls = 0;
+        DelegateZipLookup lookup = new(_ => ++calls == 1
+            ? throw new InvalidOperationException("first try throws")
+            : Task.FromResult(Spokane));
+        ZipLookupCache cache = new(lookup);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => cache.GetAsync("99201"));
+
+        Assert.AreSame(Spokane, await cache.GetAsync("99201"));
+        Assert.AreEqual(2, lookup.CallCount);
+    }
+
+    [TestMethod]
+    public void Constructor_NullLookup_ThrowsWithParamName()
+    {
+        ArgumentNullException ex = Assert.ThrowsExactly<ArgumentNullException>(() => new ZipLookupCache(null!));
+        Assert.AreEqual("lookup", ex.ParamName);
+    }
+
+    [TestMethod]
+    public void GetAsync_NullZip_ThrowsArgumentNullException()
+    {
+        GatedZipLookup lookup = new();
+        ZipLookupCache cache = new(lookup);
+
+        ArgumentNullException ex = Assert.ThrowsExactly<ArgumentNullException>(() => cache.GetAsync(null!));
+
+        Assert.AreEqual("zipCode", ex.ParamName);
+        Assert.AreEqual(0, lookup.CallCount);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void GetAsync_EmptyOrWhiteSpaceZip_ThrowsArgumentException(string zipCode)
+    {
+        GatedZipLookup lookup = new();
+        ZipLookupCache cache = new(lookup);
+
+        ArgumentException ex = Assert.ThrowsExactly<ArgumentException>(() => cache.GetAsync(zipCode));
+
+        Assert.AreEqual("zipCode", ex.ParamName);
+        Assert.AreEqual(0, lookup.CallCount);
+        Assert.AreEqual(0, cache.Misses + cache.Hits);
+    }
 }

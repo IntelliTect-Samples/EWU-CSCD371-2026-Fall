@@ -42,11 +42,12 @@ public sealed class ZipLookupCache(IZipLookup lookup)
         }
         catch (Exception ex)
         {
-            promise.SetException(ex);
             lock (_Lock)
             {
                 _Entries.Remove(zipCode);
             }
+            promise.SetException(ex);
+
         }
     }
 }
