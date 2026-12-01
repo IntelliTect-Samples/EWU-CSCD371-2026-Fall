@@ -15,7 +15,7 @@ using ServiceProvider provider = services.BuildServiceProvider();
 //Get the HttpClientWrapper from the service provider
 var httpClientWrapper = provider.GetRequiredService<HttpClientWrapper>();
 
-using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CancellationToken token = cts.Token;
 //hard-coding the user 
 var user = "JohnM";
