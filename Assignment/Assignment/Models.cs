@@ -49,6 +49,12 @@ public static class Reasons
     public const string ZipInvalidFormat = "The zip code must be 5 digits";
 
 
+    public const string LocationInvalidFormat = "Location must contain exactly two comma-separated values.";
+    public const string CityRequired = "City is required.";
+    public const string StateRequired = "State is required.";
+    public const string StateInvalidFormat = "State must be a 2-letter code.";
+
+
     public const string EmptyResponse = "Empty response";
     public const string TimedOut = "Timed out";
     public const string RequestFailed = "HTTP request failed";

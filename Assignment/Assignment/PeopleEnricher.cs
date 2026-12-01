@@ -16,16 +16,9 @@ public class PeopleEnricher
             EnrichedPerson enriched = new(person, new(city, state));
             return (enriched, null);
         }
-        else if (parseResult.Error is not null)
-        {
-            Rejection rejection = new(person.LineNumber, person.ToString(), parseResult.Error);
-            return (null, rejection);
-        }
-        else
-        {
-            Rejection rejection = new(person.LineNumber, person.ToString(), "failed to parse");
-            return (null, rejection);
-        }
+
+        Rejection rejection = new(person.LineNumber, person.ToString(), parseResult.Error ?? Reasons.ZipLookupInvalidData);
+        return (null, rejection);
     }
 
     private static async Task<(Person, DownloadResult)> DownloadCityState(Person person, SemaphoreSlim limiter, HttpClientWrapper wrapper, CancellationToken cancellationToken)

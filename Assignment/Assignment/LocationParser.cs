@@ -12,19 +12,19 @@ public static class LocationParser
         var tokens = csv.Split(',').Select(t => t.Trim('"')).ToArray();
         if (tokens.Length != 2)
         {
-            return new(null, "requires 2 tokens");
+            return new(null, Reasons.LocationInvalidFormat);
         }
         if (tokens[0] is null || tokens[0].IsWhiteSpace())
         {
-            return new(null, "city is missing");
+            return new(null, Reasons.CityRequired);
         }
         if (tokens[1] is null || tokens[1].IsWhiteSpace())
         {
-            return new(null, "state is missing");
+            return new(null, Reasons.StateRequired);
         }
-        else if (tokens[1].Length != 2)
+        else if (tokens[1].Length != 2 || !tokens[1].All(char.IsLetter))
         {
-            return new(null, $"invalid state (should be only 2 characters)");
+            return new(null, Reasons.StateInvalidFormat);
         }
 
         else

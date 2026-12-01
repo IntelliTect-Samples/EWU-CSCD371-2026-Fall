@@ -11,12 +11,7 @@ public class PeopleZipReport
     {
         Importer importer = new(wrapper);
         var people = await importer.ImportPeopleAsync(user, cancellationToken);
-
-        const int maxThreadsInFlight = 5;
         var enriched = await PeopleEnricher.EnrichPeopleAsync(people.People, 5, wrapper, cancellationToken);
-
-
-
         return new PeopleZipReport { CsvString = enriched.ToCsvString(), Rejections = [.. enriched.Rejections, .. people.Rejections] };
     }
 
