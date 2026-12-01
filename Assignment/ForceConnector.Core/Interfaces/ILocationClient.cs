@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using ForceConnector.Core.Models;
+﻿using ForceConnector.Core.Models;
 namespace ForceConnector.Core.Interfaces;
 
 /// <summary>

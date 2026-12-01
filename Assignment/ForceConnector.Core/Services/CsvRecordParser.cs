@@ -76,7 +76,7 @@ internal static class CsvRecordParser
 
         if (inQuotes)
         {
-            throw new FormatException("CSV contains an unterminated quoted field.");
+            throw new InvalidDataException("CSV contains an unterminated quoted field.");
         }
 
         if (hasContent || field.Length > 0 || fields.Count > 0)

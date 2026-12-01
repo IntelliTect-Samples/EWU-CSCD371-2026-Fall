@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace ForceConnector.Core.Interfaces;
+﻿namespace ForceConnector.Core.Interfaces;
 
 /// <summary>
 /// Retrieves the source CSV of people from the remote endpoint.

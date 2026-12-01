@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace ForceConnector.Core.Models;
+﻿namespace ForceConnector.Core.Models;
 
 public sealed record Location
 {

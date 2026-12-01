@@ -69,7 +69,7 @@ While developing or testing, you can force a mode with `?code=None`, `?code=Inva
 
 - Download the people CSV asynchronously and parse each row into a person model. ✔
 - Validate the data you receive from **both** endpoints. Decide, and document, what makes a person's data invalid. ✔
-- A person with bad data is **removed**, wherever in the process the problem is discovered. Do not attempt to repair it, and do not stop the whole run because of one bad person. ❌✔
+- A person with bad data is **removed**, wherever in the process the problem is discovered. Do not attempt to repair it, and do not stop the whole run because of one bad person. ✔
 - Report what was removed and why (for example, a summary of rejected rows and their reasons). Do not silently discard people. ✔
 
 ### Enrich with city and state
@@ -111,13 +111,25 @@ We expect every disposable resource you create or are handed to be cleaned up de
 
 ## Extra Credit
 
-- Add a circuit-breaker or backoff with jitter, and test it. ❌✔
-- Use a tool to generate an HttpClient wrapper from the OpenAPI specification (Kiota, NSwag, and Swagger are things you want to research). Use only the generated wrapper in your application. The OpenAPI spec can be found at `https://mayhem-marmot-api.livelystone-63fe914c.westus.azurecontainerapps.io/openapi/v1.json`. ❌✔
+- Add a circuit-breaker or backoff with jitter, and test it. ✔
+- Use a tool to generate an HttpClient wrapper from the OpenAPI specification (Kiota, NSwag, and Swagger are things you want to research). Use only the generated wrapper in your application. The OpenAPI spec can be found at `https://mayhem-marmot-api.livelystone-63fe914c.westus.azurecontainerapps.io/openapi/v1.json`. ✔
 
 ## Fundamentals
 
-- Target all projects at .NET 10 (`net10.0`) or .NET 11 (`net11.0`; you will need to fix the `global.json` if you go this route) and use the latest `LangVersion`. ❌✔
-- Enable nullable reference types, .NET analyzers, and code style enforcement for all projects. ❌✔
-- Ensure there are no build errors or warnings, including analyzer warnings. ❌✔
-- All of the above should be unit tested. ❌✔
+- Target all projects at .NET 10 (`net10.0`) or .NET 11 (`net11.0`; you will need to fix the `global.json` if you go this route) and use the latest `LangVersion`. ✔
+- Enable nullable reference types, .NET analyzers, and code style enforcement for all projects. ✔
+- Ensure there are no build errors or warnings, including analyzer warnings. ✔
+- All of the above should be unit tested. ✔
 - Choose simplicity over complexity.
+
+## What Makes Data Invalid
+
+A person is removed, and listed in the rejection report with a category and a specific reason, when any of these is true:
+
+- **Malformed row**: the CSV row does not have exactly the four columns `FirstName,LastName,EmailAddress,ZipCode` (an unterminated quoted field also counts as invalid data).
+- **Invalid person**: the first name, last name, email address, or ZIP code is blank; the email address is not shaped like `name@domain.tld`; or the ZIP code is not exactly five digits.
+- **ZIP code not found**: the location endpoint answers HTTP 404 for the ZIP code. This is permanent, so it is not retried.
+- **Invalid location**: the location response is not exactly one CSV line of two fields, or the city is blank, or the state is not a two-letter upper-case abbreviation.
+- **Lookup failed / timed out**: the location lookup still fails or times out after every retry.
+
+If the people CSV itself cannot be downloaded and verified, the run fails with an exception and no output file is written.
