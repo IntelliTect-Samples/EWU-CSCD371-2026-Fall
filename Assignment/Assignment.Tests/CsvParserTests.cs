@@ -22,7 +22,8 @@ public class CsvParserTests
     [InlineData("John,Doe,john@example.com,123", "Invalid ZIP")]
     [InlineData("John,Doe,john@example.com,12A45", "Invalid ZIP")]
     [InlineData("John,Doe,john@example.com, 99201", "Invalid ZIP")]
-    [InlineData(" John ,Doe,john@example.com,99201", "Missing name")]
+    [InlineData(" John ,Doe,john@example.com,99201", "Invalid name")]
+    [InlineData("John, Doe,john@example.com,99201", "Invalid name")]
     [InlineData("John,Doe, john@example.com,99201", "Invalid email")]
     public void InvalidPersonIsRejectedWithReason(string row, string expectedReason)
     {

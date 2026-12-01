@@ -6,7 +6,8 @@ public sealed record Location(string City, string State);
 
 /* 
  * Turns one line of text into data. A person is invalid when the row does not have exactly
- * 4 columns, a name is empty, the email is not a plain address, or the ZIP is not 5 digits.
+ * 4 columns, a name is empty or has surrounding whitespace, the email is not a plain address,
+ * or the ZIP is not 5 digits.
  * A location is invalid unless it is "City","ST" with a non-empty city and 2 uppercase letters.
  * Invalid rows are rejected with a reason, never repaired.
 */ 
@@ -16,8 +17,8 @@ public static class CsvParser
     {
         string[] f = row.Split(',');
         if (f.Length != 4) return (null, "Wrong number of columns");
-        if (f[0].Length == 0 || f[0] != f[0].Trim()
-            || f[1].Length == 0 || f[1] != f[1].Trim()) return (null, "Missing name");
+        if (f[0].Length == 0 || f[1].Length == 0) return (null, "Missing name");
+        if (f[0] != f[0].Trim() || f[1] != f[1].Trim()) return (null, "Invalid name");
         if (f[2].Any(char.IsWhiteSpace)
             || !MailAddress.TryCreate(f[2], out MailAddress? mail)
             || mail.Address != f[2]) return (null, "Invalid email");
