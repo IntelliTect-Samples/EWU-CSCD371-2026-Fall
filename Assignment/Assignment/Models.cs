@@ -25,7 +25,15 @@ public sealed record ParseResult(
 
 public sealed record EnrichmentResult(
     IReadOnlyList<EnrichedPerson> EnrichedPeople,
-    IReadOnlyList<Rejection> Rejections);
+    IReadOnlyList<Rejection> Rejections)
+{
+    public string ToCsvString()
+    {
+        string header = "FirstName,LastName,EmailAddress,ZipCode,City,State";
+        var rows = EnrichedPeople.Select(e => e.ToCsvRow()).ToList();
+        return header + "\n" + string.Join('\n', rows);
+    }
+}
 
 /// <summary>
 /// Rejection reasons, defined here for easier grouping
@@ -39,6 +47,12 @@ public static class Reasons
     public const string EmailInvalidFormat = "The email must have a valid format";
     public const string ZipRequired = "The zip code is required";
     public const string ZipInvalidFormat = "The zip code must be 5 digits";
+
+
+    public const string LocationInvalidFormat = "Location must contain exactly two comma-separated values.";
+    public const string CityRequired = "City is required.";
+    public const string StateRequired = "State is required.";
+    public const string StateInvalidFormat = "State must be a 2-letter code.";
 
 
     public const string EmptyResponse = "Empty response";

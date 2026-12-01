@@ -29,4 +29,8 @@ internal static class Http
     public static HttpResponseMessage Status(HttpStatusCode code) => new(code);
 
     public static HttpClientWrapper Wrapper(FakeHandler handler) => new(new FakeFactory(handler));
+
+    public static HttpClientWrapper FastWrapper(FakeHandler handler, int maxAttempts = 4)
+        => new(new FakeFactory(handler), maxAttempts, TimeSpan.FromMilliseconds(50), TimeSpan.Zero);
+
 }

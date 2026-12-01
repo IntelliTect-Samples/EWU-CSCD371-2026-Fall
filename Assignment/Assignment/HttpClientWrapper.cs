@@ -1,8 +1,16 @@
-﻿namespace Assignment;
+namespace Assignment;
 
-public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
+public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory,
+    int maxAttempts = 4,
+    TimeSpan? attemptTimeout = null,
+    TimeSpan? baseDelay = null)
 {
     public const string ClientName = "MayhemMarmotApi";
+
+    private readonly TimeSpan _attemptTimeout = attemptTimeout ?? TimeSpan.FromSeconds(5);
+    private readonly TimeSpan _baseDelay = baseDelay ?? TimeSpan.FromMilliseconds(25);
+
+
 
     // GET /people/{user} -> CSV of 100 people
     public Task<DownloadResult> DownloadPeopleCsvAsync(string user, CancellationToken cancellationToken = default)
@@ -15,21 +23,20 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
     private async Task<DownloadResult> GetAsync(string path, CancellationToken cancellationToken)
     {
         DownloadResult lastFailure = DownloadResult.Fail(Reasons.RequestFailed, null);
-        var attemptTimeout = TimeSpan.FromSeconds(5);
 
         var client = httpClientFactory.CreateClient(ClientName);
 
-        const int maxAttempts = 4;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) //retry 4 times
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) //retries 4 times
         {
             if (attempt > 1)
             {
-                var delay = TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempt - 1) + Random.Shared.Next(0, 500)); // backoff with added jitter
+                var delay = _baseDelay * Math.Pow(2, attempt - 1);
+                delay *= Random.Shared.NextDouble();
                 await Task.Delay(delay, cancellationToken);
             }
 
             using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            attemptCts.CancelAfter(attemptTimeout);
+            attemptCts.CancelAfter(_attemptTimeout);
 
             try
             {

@@ -16,16 +16,9 @@ public class PeopleEnricher
             EnrichedPerson enriched = new(person, new(city, state));
             return (enriched, null);
         }
-        else if (parseResult.Error is not null)
-        {
-            Rejection rejection = new(person.LineNumber, person.ToString(), parseResult.Error);
-            return (null, rejection);
-        }
-        else
-        {
-            Rejection rejection = new(person.LineNumber, person.ToString(), "failed to parse");
-            return (null, rejection);
-        }
+
+        Rejection rejection = new(person.LineNumber, person.ToCsvRow(), parseResult.Error ?? Reasons.ZipLookupInvalidData);
+        return (null, rejection);
     }
 
     private static async Task<(Person, DownloadResult)> DownloadCityState(Person person, SemaphoreSlim limiter, HttpClientWrapper wrapper, CancellationToken cancellationToken)
@@ -42,12 +35,15 @@ public class PeopleEnricher
         }
     }
 
-    private static async Task<EnrichmentResult> EnrichPeopleAsync(
+    public static async Task<EnrichmentResult> EnrichPeopleAsync(
         IEnumerable<Person> people,
-        SemaphoreSlim limiter,
+        int maxInFlight,
         HttpClientWrapper wrapper,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxInFlight, 1);
+        using var limiter = new SemaphoreSlim(maxInFlight);
+
         List<Task<(Person Person, DownloadResult Download)>> tasks = [];
 
         foreach (Person person in people)
@@ -62,22 +58,6 @@ public class PeopleEnricher
         var rejected = enrichedResults.Select(enriched => enriched.Item2).OfType<Rejection>().ToList();
 
         return new(enrichedPeople, rejected);
-    }
-
-    public static async Task<(string csv, IReadOnlyList<Rejection> rejections)> BuildEnrichedCsvAsync(
-        IEnumerable<Person> people,
-        int MaxActiveThreads,
-        HttpClientWrapper wrapper,
-        CancellationToken cancellationToken)
-    {
-        using var limiter = new SemaphoreSlim(initialCount: MaxActiveThreads);
-
-        var enriched = await EnrichPeopleAsync(people, limiter, wrapper, cancellationToken);
-
-        var csvs = enriched.EnrichedPeople.Select(p => p.ToCsvRow()).ToList();
-        string csv = string.Join('\n', csvs);
-
-        return ("FirstName,LastName,EmailAddress,ZipCode,City,State" + "\n" + csv, enriched.Rejections);
     }
 
 }

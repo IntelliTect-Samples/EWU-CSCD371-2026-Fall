@@ -10,7 +10,7 @@ public class HttpClientWrapperTests
     [TestMethod]
     public async Task DownloadCsvAsyncSuccessReturnsCsvAndCallsPeoplePath()
     {
-        var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("a,b\n1,2")));
+        using var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("a,b\n1,2")));
 
         DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben");
 
@@ -22,7 +22,7 @@ public class HttpClientWrapperTests
     [TestMethod]
     public async Task DownloadZipAsyncSuccessReturnsBodyAndCallsZipPath()
     {
-        var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("\"Spokane\",\"WA\"")));
+        using var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok("\"Spokane\",\"WA\"")));
 
         DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
 
@@ -37,9 +37,9 @@ public class HttpClientWrapperTests
     [DataRow("\n")]
     public async Task DownloadCsvAsyncBlankBodyReturnsInvalidData(string body)
     {
-        var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok(body)));
+        using var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok(body)));
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben");
+        DownloadResult result = await Http.FastWrapper(handler).DownloadPeopleCsvAsync("Ben");
 
         Assert.IsFalse(result.IsSuccess);
         Assert.AreEqual(Reasons.EmptyResponse, result.FailReason);
@@ -49,16 +49,45 @@ public class HttpClientWrapperTests
     [TestMethod]
     [DataRow("")]
     [DataRow("   ")]
+    [DataRow("\n")]
     public async Task DownloadZipAsyncBlankBodyReturnsInvalidData(string body)
     {
-        var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok(body)));
+        using var handler = new FakeHandler((_, _) => Task.FromResult(Http.Ok(body)));
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
+        DownloadResult result = await Http.FastWrapper(handler).DownloadZipAsync("99223");
 
         Assert.IsFalse(result.IsSuccess);
+        Assert.AreEqual(Reasons.EmptyResponse, result.FailReason);
     }
 
     // ---------- Exception: HTTP status codes and network failures ----------
+
+    [TestMethod]
+    public async Task DownloadCsvAsyncErrorStatusSucceedsAfterThrowing()
+    {
+        int attemptCount = 0;
+        int maxAttempts = 4;
+        using var handler = new FakeHandler((_, _) =>
+        {
+            if (attemptCount < maxAttempts - 1)
+            {
+                attemptCount++;
+                throw new HttpRequestException();
+            }
+            else
+            {
+                return Task.FromResult(Http.Ok("success"));
+            }
+        });
+
+        DownloadResult result = await Http.FastWrapper(handler).DownloadPeopleCsvAsync("Ben");
+
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("success", result.Csv);
+        Assert.IsNull(result.Error);
+        Assert.AreEqual(3, attemptCount);
+    }
 
     [TestMethod]
     [DataRow(HttpStatusCode.NotFound)]
@@ -66,9 +95,9 @@ public class HttpClientWrapperTests
     [DataRow(HttpStatusCode.ServiceUnavailable)]
     public async Task DownloadCsvAsyncErrorStatusReturnsException(HttpStatusCode code)
     {
-        var handler = new FakeHandler((_, _) => Task.FromResult(Http.Status(code)));
+        using var handler = new FakeHandler((_, _) => Task.FromResult(Http.Status(code)));
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben");
+        DownloadResult result = await Http.FastWrapper(handler).DownloadPeopleCsvAsync("Ben");
 
         Assert.IsFalse(result.IsSuccess);
         Assert.IsInstanceOfType<HttpRequestException>(result.Error);
@@ -79,9 +108,9 @@ public class HttpClientWrapperTests
     [DataRow(HttpStatusCode.InternalServerError)]
     public async Task DownloadZipAsyncErrorStatusReturnsException(HttpStatusCode code)
     {
-        var handler = new FakeHandler((_, _) => Task.FromResult(Http.Status(code)));
+        using var handler = new FakeHandler((_, _) => Task.FromResult(Http.Status(code)));
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
+        DownloadResult result = await Http.FastWrapper(handler).DownloadZipAsync("99223");
 
         Assert.IsFalse(result.IsSuccess);
         Assert.IsNotNull(result.Error);
@@ -92,7 +121,7 @@ public class HttpClientWrapperTests
     public async Task DownloadCsvAsyncNetworkFailureReturnsExceptionWithOriginalError()
     {
         var boom = new HttpRequestException("no network");
-        var handler = new FakeHandler((_, _) => throw boom);
+        using var handler = new FakeHandler((_, _) => throw boom);
 
         DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben");
 
@@ -104,7 +133,7 @@ public class HttpClientWrapperTests
     public async Task DownloadZipAsyncUnexpectedExceptionThrows()
     {
         var invalidException = new InvalidOperationException("bug");
-        var handler = new FakeHandler((_, _) => throw invalidException);
+        using var handler = new FakeHandler((_, _) => throw invalidException);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Http.Wrapper(handler).DownloadZipAsync("99223"));
 
@@ -114,25 +143,66 @@ public class HttpClientWrapperTests
     // ---------- Timeout: cancellation NOT requested by the caller ----------
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public async Task DownloadCsvAsyncSucceedsAfterRetriesTimeout(int maxRetries)
+    {
+        using var cts = new CancellationTokenSource();
+        int retryCount = 0;
+
+        using var handler = new FakeHandler((_, ct) =>
+        {
+            if (retryCount < maxRetries)
+            {
+                retryCount++;
+                throw new TaskCanceledException("timeout");
+            }
+            else
+            {
+                return Task.FromResult(Http.Ok("success"));
+            }
+        });
+
+        var result = await Http.FastWrapper(handler).DownloadPeopleCsvAsync("John", cts.Token);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(maxRetries, retryCount);
+        Assert.AreEqual("success", result.Csv);
+    }
+
+    [TestMethod]
     public async Task DownloadCsvAsyncClientTimeoutReturnsTimeout()
     {
         // HttpClient reports its own timeout as TaskCanceledException
         // while the caller's token is still not cancelled.
-        var handler = new FakeHandler((_, _) => throw new TaskCanceledException("timeout"));
+        int retries = 0;
+        int maxRetries = 4;
+        using var handler = new FakeHandler((_, _) =>
+        {
+            retries++;
+            throw new TaskCanceledException("timeout");
+        });
 
         DownloadResult result = await Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben", CancellationToken.None);
 
         Assert.IsFalse(result.IsSuccess);
         Assert.AreEqual(Reasons.TimedOut, result.FailReason);
+        Assert.AreEqual(maxRetries, retries);
         Assert.IsNotNull(result.Error);
     }
 
     [TestMethod]
     public async Task DownloadZipAsyncClientTimeoutReturnsTimeout()
     {
-        var handler = new FakeHandler((_, _) => throw new TaskCanceledException("timeout"));
+        using var cts = new CancellationTokenSource();
+        using var handler = new FakeHandler(async (_, c) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, c);
+            return Http.Ok("success");
+        });
 
-        DownloadResult result = await Http.Wrapper(handler).DownloadZipAsync("99223");
+        DownloadResult result = await Http.FastWrapper(handler).DownloadZipAsync("99223", cts.Token);
 
         Assert.IsFalse(result.IsSuccess);
         Assert.AreEqual(Reasons.TimedOut, result.FailReason);
@@ -141,26 +211,26 @@ public class HttpClientWrapperTests
     // ---------- Cancellation: caller cancels the token ----------
 
     [TestMethod]
-    public async Task DownloadCsvAsyncTokenAlreadyCancelledReturnsCancelled()
+    public async Task DownloadCsvAsyncTokenAlreadyCancelledThrows()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        var handler = new FakeHandler((_, ct) => Task.FromResult(Http.Ok("a,b")));
+        using var handler = new FakeHandler((_, ct) => Task.FromResult(Http.Ok("a,b")));
 
-        await Assert.ThrowsAsync<TaskCanceledException>(() => Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben", cts.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben", cts.Token));
     }
 
     [TestMethod]
-    public async Task DownloadZipAsyncCancelledWhileInFlightReturnsCancelled()
+    public async Task DownloadZipAsyncCancelledWhileInFlightThrows()
     {
         using var cts = new CancellationTokenSource();
-        var handler = new FakeHandler(async (_, ct) =>
+        using var handler = new FakeHandler(async (_, ct) =>
         {
             await Task.Delay(Timeout.Infinite, ct);   // waits until the token fires
             return Http.Ok("never");
         });
 
-        Task<DownloadResult> job = Http.Wrapper(handler).DownloadZipAsync("99223", cts.Token);
+        Task<DownloadResult> job = Http.FastWrapper(handler).DownloadZipAsync("99223", cts.Token);
         await cts.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => job);
     }
@@ -171,7 +241,7 @@ public class HttpClientWrapperTests
         using var cts = new CancellationTokenSource();
         bool cancelledSeenByHandler = false;
 
-        var handler = new FakeHandler(async (_, ct) =>
+        using var handler = new FakeHandler(async (_, ct) =>
         {
             await cts.CancelAsync();                                  // cancel while the request is in flight
             cancelledSeenByHandler = ct.IsCancellationRequested;
@@ -180,8 +250,9 @@ public class HttpClientWrapperTests
             return Http.Ok("never");
         });
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => Http.Wrapper(handler).DownloadPeopleCsvAsync("Ben", cts.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => Http.FastWrapper(handler).DownloadPeopleCsvAsync("Ben", cts.Token));
 
         Assert.IsTrue(cancelledSeenByHandler);             // handler saw the caller's cancel
     }
+
 }
