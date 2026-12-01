@@ -17,7 +17,7 @@ public class PeopleEnricher
             return (enriched, null);
         }
 
-        Rejection rejection = new(person.LineNumber, person.ToString(), parseResult.Error ?? Reasons.ZipLookupInvalidData);
+        Rejection rejection = new(person.LineNumber, person.ToCsvRow(), parseResult.Error ?? Reasons.ZipLookupInvalidData);
         return (null, rejection);
     }
 
