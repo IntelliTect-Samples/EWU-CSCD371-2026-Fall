@@ -42,12 +42,15 @@ public class PeopleEnricher
         }
     }
 
-    private static async Task<EnrichmentResult> EnrichPeopleAsync(
+    public static async Task<EnrichmentResult> EnrichPeopleAsync(
         IEnumerable<Person> people,
-        SemaphoreSlim limiter,
+        int maxInFlight,
         HttpClientWrapper wrapper,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxInFlight, 1);
+        using var limiter = new SemaphoreSlim(maxInFlight);
+
         List<Task<(Person Person, DownloadResult Download)>> tasks = [];
 
         foreach (Person person in people)
@@ -62,22 +65,6 @@ public class PeopleEnricher
         var rejected = enrichedResults.Select(enriched => enriched.Item2).OfType<Rejection>().ToList();
 
         return new(enrichedPeople, rejected);
-    }
-
-    public static async Task<(string csv, IReadOnlyList<Rejection> rejections)> BuildEnrichedCsvAsync(
-        IEnumerable<Person> people,
-        int MaxActiveThreads,
-        HttpClientWrapper wrapper,
-        CancellationToken cancellationToken)
-    {
-        using var limiter = new SemaphoreSlim(initialCount: MaxActiveThreads);
-
-        var enriched = await EnrichPeopleAsync(people, limiter, wrapper, cancellationToken);
-
-        var csvs = enriched.EnrichedPeople.Select(p => p.ToCsvRow()).ToList();
-        string csv = string.Join('\n', csvs);
-
-        return ("FirstName,LastName,EmailAddress,ZipCode,City,State" + "\n" + csv, enriched.Rejections);
     }
 
 }

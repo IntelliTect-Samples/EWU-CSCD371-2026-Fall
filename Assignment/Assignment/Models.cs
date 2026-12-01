@@ -25,7 +25,15 @@ public sealed record ParseResult(
 
 public sealed record EnrichmentResult(
     IReadOnlyList<EnrichedPerson> EnrichedPeople,
-    IReadOnlyList<Rejection> Rejections);
+    IReadOnlyList<Rejection> Rejections)
+{
+    public string ToCsvString()
+    {
+        string header = "FirstName,LastName,EmailAddress,ZipCode,City,State";
+        var rows = EnrichedPeople.Select(e => e.ToCsvRow()).ToList();
+        return header + "\n" + string.Join('\n', rows);
+    }
+}
 
 /// <summary>
 /// Rejection reasons, defined here for easier grouping
