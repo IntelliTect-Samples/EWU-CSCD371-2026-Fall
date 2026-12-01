@@ -58,18 +58,18 @@ public static partial class PersonParser
     }
 
     /// <summary>
-    /// Rarses a line into a Person object.
-    /// Returns (true, null) if the string is valid.
-    /// Returns (false, reason) if the string is invalid.
+    /// Rarses a csv string into a valid <see cref="Person"/> object.
+    /// skips header row and blank lines
+    /// invalid rows are added to <see cref="ParseResult.Rejections"/> rather than thrown
     /// Rules:
+    /// - Must contain 4 comma separated fields (first, lastname, email, zip) per row
+    /// - All fields must not be empty or whitespace
     /// - email must have exactly 1 @ symbol folowed by at least one . 
     ///     example: email@website.com
-    /// - zipcode must be 5 digits
-    /// - all fields must have at least 1 character
+    /// - zipcode must be 5 ASCII digits
     /// </summary>
-    /// <param name="line"></param>
-    /// <param name="result"></param>
-    /// <returns></returns>
+    /// <param name="csv">csv string starting with a header row</param>
+    /// <returns><see cref="ParseResult"/> containing parsed people and rejections</returns>
     public static ParseResult ParseCsv(string csv)
     {
         var rows = csv
