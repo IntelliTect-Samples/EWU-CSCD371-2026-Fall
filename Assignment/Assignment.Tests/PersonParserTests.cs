@@ -20,7 +20,7 @@ public class PersonParserTests
     {
         ParseResult result = PersonParser.ParseCsv(_sampleCsv);
         Assert.HasCount(2, result.People);
-        Assert.HasCount(4, result.Rejections);
+        Assert.HasCount(7, result.Rejections);
 
         Assert.Contains(p =>
             p.LineNumber == 2 &&
