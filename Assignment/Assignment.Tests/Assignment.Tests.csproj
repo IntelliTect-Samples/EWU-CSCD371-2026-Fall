@@ -16,8 +16,7 @@
 
   <ItemGroup>
 	<ProjectReference Include="..\Assignment\Assignment.csproj" />
-	<ProjectReference Include="..\Assignment.Interfaces\Assignment.Interfaces.csproj" />
-  </ItemGroup>
+	</ItemGroup>
 
 	<ItemGroup>
   <AssemblyAttribute Include="Microsoft.VisualStudio.TestTools.UnitTesting.DoNotParallelizeAttribute" />

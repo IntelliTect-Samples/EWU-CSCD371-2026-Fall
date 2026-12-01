@@ -62,21 +62,21 @@ While developing or testing, you can force a mode with `?code=None`, `?code=Inva
 ### Project setup
 
 - Create a `.slnx` solution containing a class library and a unit test project that references it. ✔
-- Add a small console (or other) entry point so the program can run against the live endpoints. The unit tests must **not** call the live endpoints. ❌✔
+- Add a small console (or other) entry point so the program can run against the live endpoints. The unit tests must **not** call the live endpoints. ✔
 - Use a single, reused `HttpClient` (or `IHttpClientFactory`). Do not create a new `HttpClient` per request. ✔
 
 ### Download and parse
 
-- Download the people CSV asynchronously and parse each row into a person model. ❌✔
-- Validate the data you receive from **both** endpoints. Decide, and document, what makes a person's data invalid. ❌✔
+- Download the people CSV asynchronously and parse each row into a person model. ✔
+- Validate the data you receive from **both** endpoints. Decide, and document, what makes a person's data invalid. ✔
 - A person with bad data is **removed**, wherever in the process the problem is discovered. Do not attempt to repair it, and do not stop the whole run because of one bad person. ❌✔
-- Report what was removed and why (for example, a summary of rejected rows and their reasons). Do not silently discard people. ❌✔
+- Report what was removed and why (for example, a summary of rejected rows and their reasons). Do not silently discard people. ✔
 
 ### Enrich with city and state
 
-- For each valid person, call the location endpoint and attach the `City` and `State`. ❌✔
-- Look up people **concurrently** (not one after another), but limit how many requests are in flight at once. ❌✔
-- If a person's lookup fails for good, or returns bad data, remove that person from the final CSV. ❌✔
+- For each valid person, call the location endpoint and attach the `City` and `State`. ✔
+- Look up people **concurrently** (not one after another), but limit how many requests are in flight at once. ✔
+- If a person's lookup fails for good, or returns bad data, remove that person from the final CSV. ✔
 
 ### Exception handling and resilience
 
@@ -91,19 +91,19 @@ While developing or testing, you can force a mode with `?code=None`, `?code=Inva
 
 ### LINQ
 
-- Use LINQ for the data shaping: filtering out invalid rows, projecting each person into its enriched form, grouping or counting rejection reasons, and producing the final CSV lines. ❌✔
+- Use LINQ for the data shaping: filtering out invalid rows, projecting each person into its enriched form, grouping or counting rejection reasons, and producing the final CSV lines. ✔
 - Keep side effects (HTTP calls, file writes) out of your LINQ queries. ✔
 
 ### Resource management (`IDisposable`)
 
 We expect every disposable resource you create or are handed to be cleaned up deterministically, on the success path **and** on every failure, retry, timeout, and cancellation path.
 
-- Make sure to Dispose what you own. ❌✔
-- A failed run must not leave partial or temporary files behind. ❌✔
+- Make sure to Dispose what you own. ✔
+- A failed run must not leave partial or temporary files behind. ✔
 
 ### Output
 
-- Write the final CSV with the header above, containing only fully enriched, valid people. ❌✔
+- Write the final CSV with the header above, containing only fully enriched, valid people. ✔
 
 ### Tests
 
@@ -111,7 +111,7 @@ We expect every disposable resource you create or are handed to be cleaned up de
 
 ## Extra Credit
 
-- Add a circuit-breaker or backoff with jitter, and test it. ❌✔
+- Add a circuit-breaker or backoff with jitter, and test it. ✔
 - Use a tool to generate an HttpClient wrapper from the OpenAPI specification (Kiota, NSwag, and Swagger are things you want to research). Use only the generated wrapper in your application. The OpenAPI spec can be found at `https://mayhem-marmot-api.livelystone-63fe914c.westus.azurecontainerapps.io/openapi/v1.json`. ❌✔
 
 ## Fundamentals

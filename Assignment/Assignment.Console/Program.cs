@@ -6,7 +6,6 @@ var services = new ServiceCollection();
 services.AddHttpClient(HttpClientWrapper.ClientName, client =>
 {
     client.BaseAddress = new Uri("https://mayhem-marmot-api.livelystone-63fe914c.westus.azurecontainerapps.io");
-    //client.Timeout = TimeSpan.FromSeconds(60); //Todo: set timeout if needed
     client.DefaultRequestHeaders.Add("Accept", "text/csv");
 });
 
@@ -16,7 +15,7 @@ using ServiceProvider provider = services.BuildServiceProvider();
 //Get the HttpClientWrapper from the service provider
 var httpClientWrapper = provider.GetRequiredService<HttpClientWrapper>();
 
-using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 CancellationToken token = cts.Token;
 //hard-coding the user 
 var user = "JohnM";
