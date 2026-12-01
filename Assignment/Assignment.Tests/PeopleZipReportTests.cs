@@ -47,7 +47,10 @@ public class PeopleZipReportTests()
         Assert.Contains("Removed 3 people:", text);
         Assert.Contains($"  {Reasons.ZipInvalidFormat}: 2", text);
         Assert.Contains($"  {Reasons.EmailInvalidFormat}: 1", text);
-        Assert.IsLessThan(text.IndexOf("line 5:"), text.IndexOf("line 2:"));
-        Assert.IsLessThan(text.IndexOf("line 8:"), text.IndexOf("line 5:"));
+        Assert.IsLessThan(text.IndexOf("line 5:", StringComparison.Ordinal),
+            text.IndexOf("line 2:", StringComparison.Ordinal));
+
+        Assert.IsLessThan(text.IndexOf("line 8:", StringComparison.Ordinal),
+            text.IndexOf("line 5:", StringComparison.Ordinal));
     }
 }
