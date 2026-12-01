@@ -2,7 +2,6 @@
 
 public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
 {
-    private static readonly Random _jitterer = new();
     public const string ClientName = "MayhemMarmotApi";
 
     // GET /people/{user} -> CSV of 100 people
@@ -21,11 +20,11 @@ public sealed class HttpClientWrapper(IHttpClientFactory httpClientFactory)
         var client = httpClientFactory.CreateClient(ClientName);
 
         const int maxAttempts = 4;
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) //retries 4 times
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) //retry 4 times
         {
             if (attempt > 1)
             {
-                var delay = TimeSpan.FromMilliseconds(_jitterer.Next(0, 1000)); // backoff with some jitter
+                var delay = TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempt - 1) + Random.Shared.Next(0, 500)); // backoff with added jitter
                 await Task.Delay(delay, cancellationToken);
             }
 

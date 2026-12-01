@@ -107,7 +107,7 @@ We expect every disposable resource you create or are handed to be cleaned up de
 
 ### Tests
 
-- Write tests that cover **all** of the required conditions above, including every failure mode on both endpoints, retries, cancellation, bad data, and resource cleanup. ❌✔
+- Write tests that cover **all** of the required conditions above, including every failure mode on both endpoints, retries, cancellation, bad data, and resource cleanup. ✔
 
 ## Extra Credit
 
