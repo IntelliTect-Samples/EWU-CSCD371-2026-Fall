@@ -101,6 +101,21 @@ public sealed class ZipLookupCacheTests
     }
 
     [TestMethod]
+    public async Task FaultedLookupWithCancellationExceptionPreservesException()
+    {
+        TaskCompletionSource<Location> gate = NewGate();
+        OperationCanceledException failure = new("Faulted lookup.");
+        ZipLookupCache cache = new(new LookupStub((_, _) => gate.Task));
+
+        Task<Location> first = cache.GetAsync("99201");
+        Task<Location> second = cache.GetAsync("99201");
+        gate.SetException(failure);
+
+        Assert.AreSame(failure, await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => first));
+        Assert.AreSame(failure, await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => second));
+    }
+
+    [TestMethod]
     public async Task CancellationOfFirstCallerDoesNotCancelSharedLookup()
     {
         using CancellationTokenSource source = new();

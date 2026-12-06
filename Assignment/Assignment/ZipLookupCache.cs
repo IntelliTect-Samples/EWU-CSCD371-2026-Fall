@@ -48,12 +48,14 @@ public sealed class ZipLookupCache(IZipLookup lookup)
 
     private async Task CompleteLookupAsync(string zipCode, TaskCompletionSource<Location> entry)
     {
+        Task<Location>? lookupTask = null;
         try
         {
-            Location location = await _Lookup.LookupAsync(zipCode).ConfigureAwait(false);
+            lookupTask = _Lookup.LookupAsync(zipCode, CancellationToken.None);
+            Location location = await lookupTask.ConfigureAwait(false);
             entry.SetResult(location);
         }
-        catch (OperationCanceledException exception)
+        catch (OperationCanceledException exception) when (lookupTask?.IsFaulted != true)
         {
             RemoveEntry(zipCode);
             entry.SetCanceled(exception.CancellationToken);
