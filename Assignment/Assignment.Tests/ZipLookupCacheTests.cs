@@ -253,6 +253,53 @@ public class ZipLookupCacheTests
         Assert.AreEqual(0, cache.Hits);
     }
 
+    [TestMethod]
+    public async Task GetAsync_1000ConcurrentRequests_PerformsOneLookupPerZip()
+    {
+        const int requestCount = 1000;
+        const int zipCodeCount = 10;
+
+        GatedStressZipLookup lookup =
+            new(zipCodeCount);
+        ZipLookupCache cache = new(lookup);
+
+        TaskCompletionSource<bool> allRequestsReady =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> startRequests =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int readyCount = 0;
+
+        Task<Location>[] requests = Enumerable
+            .Range(0, requestCount)
+            .Select(index => Task.Run(async () =>
+            {
+                if (Interlocked.Increment(ref readyCount) == requestCount)
+                {
+                    allRequestsReady.SetResult(true);
+                }
+
+                await startRequests.Task;
+
+                string zipCode = $"9920{index % zipCodeCount}";
+                return await cache.GetAsync(zipCode);
+            }))
+            .ToArray();
+
+        await allRequestsReady.Task;
+        startRequests.SetResult(true);
+        await lookup.AllLookupsStarted.Task;
+
+        lookup.CompleteAll();
+
+        Location[] results = await Task.WhenAll(requests);
+
+        Assert.AreEqual(requestCount, results.Length);
+        Assert.AreEqual(zipCodeCount, lookup.CallCount);
+        Assert.AreEqual(zipCodeCount, cache.Misses);
+        Assert.AreEqual(requestCount - zipCodeCount, cache.Hits);
+        Assert.AreEqual(requestCount, cache.Misses + cache.Hits);
+    }
+
     private sealed class GatedZipLookup : IZipLookup
     {
         private readonly TaskCompletionSource<Location> _Completion =
@@ -271,6 +318,67 @@ public class ZipLookupCacheTests
         public void Complete(Location location)
         {
             _Completion.SetResult(location);
+        }
+    }
+
+    private sealed class GatedStressZipLookup : IZipLookup
+    {
+        private readonly Lock _Lock = new();
+        private readonly Dictionary<string,
+            TaskCompletionSource<Location>> _Completions = [];
+        private readonly int _ExpectedLookupCount;
+        private int _CallCount;
+
+        public GatedStressZipLookup(int expectedLookupCount)
+        {
+            _ExpectedLookupCount = expectedLookupCount;
+            AllLookupsStarted = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public TaskCompletionSource<bool> AllLookupsStarted { get; }
+
+        public int CallCount => Volatile.Read(ref _CallCount);
+
+        public Task<Location> LookupAsync(
+            string zipCode,
+            CancellationToken cancellationToken = default)
+        {
+            lock (_Lock)
+            {
+                if (!_Completions.TryGetValue(
+                    zipCode,
+                    out TaskCompletionSource<Location>? completion))
+                {
+                    completion = new(
+                        TaskCreationOptions.RunContinuationsAsynchronously);
+                    _Completions.Add(zipCode, completion);
+
+                    int callCount =
+                        Interlocked.Increment(ref _CallCount);
+
+                    if (callCount == _ExpectedLookupCount)
+                    {
+                        AllLookupsStarted.SetResult(true);
+                    }
+                }
+
+                return completion.Task;
+            }
+        }
+
+        public void CompleteAll()
+        {
+            lock (_Lock)
+            {
+                foreach ((string zipCode,
+                    TaskCompletionSource<Location> completion)
+                    in _Completions)
+                {
+                    completion.TrySetResult(
+                        new Location($"City-{zipCode}", "WA"));
+                }
+            }
         }
     }
 
