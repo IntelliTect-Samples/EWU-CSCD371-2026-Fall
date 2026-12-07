@@ -75,6 +75,15 @@ public sealed class ZipLookupCache
 
             tcs.TrySetResult(location);
         }
+        catch (OperationCanceledException ex)
+        {
+            lock (_lock)
+            {
+                _cache.Remove(zipCode);
+            }
+
+            tcs.TrySetCanceled(ex.CancellationToken);
+        }
         catch (Exception ex)
         {
             lock (_lock)

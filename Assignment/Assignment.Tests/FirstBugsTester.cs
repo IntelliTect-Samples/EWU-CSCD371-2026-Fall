@@ -4,7 +4,7 @@ namespace Assignment.Tests;
 public class FirstBugsTester
 {
     [TestMethod]
-    public async Task GetAsync_SameZipConcurrently_PerformsDuplicateLookups()
+    public async Task GetAsync_SameZipConcurrently_CallsLookupOnce()
     {
         var lookup = new GatedZipLookup();
 
@@ -16,7 +16,8 @@ public class FirstBugsTester
         Task<Location> second =
             cache.GetAsync("99201");
 
-        Assert.AreEqual(2, lookup.Calls);
+        // Fails against NaiveZipCache: both requests miss before the first lookup finishes.
+        Assert.AreEqual(1, lookup.Calls);
 
         lookup.Complete(
             new Location("Spokane", "WA"));
