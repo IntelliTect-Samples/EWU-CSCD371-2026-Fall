@@ -1,15 +1,28 @@
 namespace Assignment;
 
-public class ZipLookupCache(IZipLookup lookup)
+public sealed class ZipLookupCache : IAsyncDisposable
 {
-    private readonly IZipLookup _Lookup =
-        lookup ?? throw new ArgumentNullException(nameof(lookup));
-
+    private readonly IZipLookup _Lookup;
     private readonly Lock _Lock = new();
     private readonly Dictionary<string, Task<Location>> _Cache = [];
+    private readonly SemaphoreSlim _Semaphore;
 
     private int _Hits;
     private int _Misses;
+    private Task? _DisposeTask;
+
+    public ZipLookupCache(
+        IZipLookup lookup,
+        int maxConcurrentLookups = 10)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            maxConcurrentLookups);
+
+        _Lookup = lookup;
+        _Semaphore = new SemaphoreSlim(
+            maxConcurrentLookups, maxConcurrentLookups);
+    }
 
     public int Hits => Volatile.Read(ref _Hits);
     public int Misses => Volatile.Read(ref _Misses);
@@ -26,6 +39,9 @@ public class ZipLookupCache(IZipLookup lookup)
 
         lock (_Lock)
         {
+            ObjectDisposedException.ThrowIf(
+                _DisposeTask is not null, this);
+
             if (_Cache.TryGetValue(zipCode, out Task<Location>? existing))
             {
                 Interlocked.Increment(ref _Hits);
@@ -57,8 +73,19 @@ public class ZipLookupCache(IZipLookup lookup)
     {
         try
         {
-            Location location = await _Lookup.LookupAsync(
-                zipCode, CancellationToken.None);
+            await _Semaphore.WaitAsync();
+
+            Location location;
+
+            try
+            {
+                location = await _Lookup.LookupAsync(
+                    zipCode, CancellationToken.None);
+            }
+            finally
+            {
+                _Semaphore.Release();
+            }
 
             completion.SetResult(location);
         }
@@ -77,6 +104,33 @@ public class ZipLookupCache(IZipLookup lookup)
                     completion.SetException(exception);
                 }
             }
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (_Lock)
+        {
+            _DisposeTask ??= DisposeCoreAsync(
+                _Cache.Values.ToArray());
+
+            return new ValueTask(_DisposeTask);
+        }
+    }
+
+    private async Task DisposeCoreAsync(Task<Location>[] tasks)
+    {
+        try
+        {
+            await Task.WhenAll(tasks);
+        }
+        catch (Exception)
+        {
+            // Lookup failures are reported to their callers.
+        }
+        finally
+        {
+            _Semaphore.Dispose();
         }
     }
 }
