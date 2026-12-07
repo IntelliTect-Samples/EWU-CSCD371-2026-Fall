@@ -7,7 +7,7 @@ public class ZipLookupCacheTests
     public async Task ConcurrentRequestsForSameZipPerformOneLookup()
     {
         GatedZipLookup lookup = new();
-        NaiveZipCache cache = new(lookup);
+        ZipLookupCache cache = new(lookup);
 
         Location expected = new("Spokane", "WA");
 
