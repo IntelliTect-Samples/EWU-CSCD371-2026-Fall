@@ -3,11 +3,22 @@ namespace Assignment.Tests;
 [TestClass]
 public class ZipLookupCacheTests
 {
+    private static IZipLookupCache CreateCache(
+        IZipLookup lookup,
+        bool useConcurrent)
+    {
+        return useConcurrent
+            ? new ConcurrentZipLookupCache(lookup)
+            : new ZipLookupCache(lookup);
+    }
+
     [TestMethod]
-    public async Task ConcurrentRequestsForSameZipPerformOneLookup()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConcurrentRequestsForSameZipPerformOneLookup(bool useConcurrent)
     {
         GatedZipLookup lookup = new();
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Location expected = new("Spokane", "WA");
 
@@ -25,10 +36,12 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task CompletedLookupIsCached()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CompletedLookupIsCached(bool useConcurrent)
     {
         GatedZipLookup lookup = new();
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Location expected = new("Spokane", "WA");
 
@@ -45,10 +58,12 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task InFlightRequestsCountAsHits()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task InFlightRequestsCountAsHits(bool useConcurrent)
     {
         GatedZipLookup lookup = new();
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Location expected = new("Spokane", "WA");
 
@@ -73,7 +88,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task DifferentZipCodesDoNotWaitForEachOther()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DifferentZipCodesDoNotWaitForEachOther(bool useConcurrent)
     {
         GatedZipLookup spokaneLookup = new();
         GatedZipLookup seattleLookup = new();
@@ -83,7 +100,7 @@ public class ZipLookupCacheTests
                 ? spokaneLookup.LookupAsync(zipCode, token)
                 : seattleLookup.LookupAsync(zipCode, token));
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Location spokane = new("Spokane", "WA");
         Location seattle = new("Seattle", "WA");
@@ -108,7 +125,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task FailedLookupSharesExceptionAndAllowsRetry()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task FailedLookupSharesExceptionAndAllowsRetry(bool useConcurrent)
     {
         TaskCompletionSource<Location> gate =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -125,7 +144,7 @@ public class ZipLookupCacheTests
                 ? gate.Task
                 : Task.FromResult(expected));
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Task<Location> first = cache.GetAsync("99201");
         Task<Location> second = cache.GetAsync("99201");
@@ -153,7 +172,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task AlreadyFaultedTaskIsNotCached()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task AlreadyFaultedTaskIsNotCached(bool useConcurrent)
     {
         Location expected = new("Spokane", "WA");
 
@@ -167,7 +188,7 @@ public class ZipLookupCacheTests
                 ? Task.FromException<Location>(failure)
                 : Task.FromResult(expected));
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         InvalidOperationException exception =
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(
@@ -181,7 +202,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task SynchronousExceptionDoesNotLeaveWaitersHanging()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SynchronousExceptionDoesNotLeaveWaitersHanging(bool useConcurrent)
     {
         TaskCompletionSource started =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -208,7 +231,7 @@ public class ZipLookupCacheTests
             return Task.FromResult(expected);
         });
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Task<Location> first =
             Task.Run(() => cache.GetAsync("99201"));
@@ -246,7 +269,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task CallerCancellationDoesNotCancelSharedLookup()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CallerCancellationDoesNotCancelSharedLookup(bool useConcurrent)
     {
         TaskCompletionSource<Location> gate =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -259,7 +284,7 @@ public class ZipLookupCacheTests
             return gate.Task.WaitAsync(token);
         });
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         using CancellationTokenSource cancellation = new();
 
@@ -289,7 +314,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task CanceledLookupIsNotCached()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CanceledLookupIsNotCached(bool useConcurrent)
     {
         TaskCompletionSource<Location> gate =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -303,7 +330,7 @@ public class ZipLookupCacheTests
                 ? gate.Task
                 : Task.FromResult(expected));
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         Task<Location> first = cache.GetAsync("99201");
         Task<Location> second = cache.GetAsync("99201");
@@ -324,10 +351,12 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task AlreadyCanceledRequestDoesNotStartLookup()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task AlreadyCanceledRequestDoesNotStartLookup(bool useConcurrent)
     {
         GatedZipLookup lookup = new();
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         using CancellationTokenSource cancellation = new();
 
@@ -342,20 +371,24 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public void NullLookupThrowsArgumentNullException()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NullLookupThrowsArgumentNullException(bool useConcurrent)
     {
         ArgumentNullException exception =
             Assert.ThrowsExactly<ArgumentNullException>(
-                () => new ZipLookupCache(null!));
+                () => CreateCache(null!, useConcurrent));
 
         Assert.AreEqual("lookup", exception.ParamName);
     }
 
     [TestMethod]
-    public async Task NullZipCodeThrowsArgumentNullException()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task NullZipCodeThrowsArgumentNullException(bool useConcurrent)
     {
         GatedZipLookup lookup = new();
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         ArgumentNullException exception =
             await Assert.ThrowsExactlyAsync<ArgumentNullException>(
@@ -366,14 +399,18 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    [DataRow("")]
-    [DataRow(" ")]
-    [DataRow("   ")]
-    [DataRow("\t")]
-    public async Task InvalidZipCodeThrowsArgumentException(string zipCode)
+    [DataRow("", false)]
+    [DataRow("", true)]
+    [DataRow(" ", false)]
+    [DataRow(" ", true)]
+    [DataRow("   ", false)]
+    [DataRow("   ", true)]
+    [DataRow("\t", false)]
+    [DataRow("\t", true)]
+    public async Task InvalidZipCodeThrowsArgumentException(string zipCode, bool useConcurrent)
     {
         GatedZipLookup lookup = new();
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         ArgumentException exception =
             await Assert.ThrowsExactlyAsync<ArgumentException>(
@@ -384,7 +421,9 @@ public class ZipLookupCacheTests
     }
 
     [TestMethod]
-    public async Task ConcurrentStressTest()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConcurrentStressTest(bool useConcurrent)
     {
         const int requestCount = 1000;
 
@@ -414,7 +453,7 @@ public class ZipLookupCacheTests
         DelegateZipLookup lookup = new((zipCode, token) =>
             lookups[zipCode].LookupAsync(zipCode, token));
 
-        ZipLookupCache cache = new(lookup);
+        IZipLookupCache cache = CreateCache(lookup, useConcurrent);
 
         TaskCompletionSource allStarted =
             new(TaskCreationOptions.RunContinuationsAsynchronously);

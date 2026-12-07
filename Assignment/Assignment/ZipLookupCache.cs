@@ -1,6 +1,6 @@
 namespace Assignment;
 
-public class ZipLookupCache(IZipLookup lookup)
+public class ZipLookupCache(IZipLookup lookup) : IZipLookupCache
 {
     private readonly IZipLookup _Lookup =
         lookup ?? throw new ArgumentNullException(nameof(lookup));
