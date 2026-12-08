@@ -53,27 +53,27 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 
 ### 3. Statistics
 
-- Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ❌✔
+- Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ✔
 - Update the counts with `Interlocked`, not `++`. ✔
 
 ### 4. Exception handling
 
-- If a lookup fails, every caller waiting on it observes the **same exception instance**, unwrapped (not an `AggregateException`). ❌✔
-- Failed lookups are **not** cached. The next request for that ZIP code tries again. ❌✔
-- This must hold whether `IZipLookup` returns a faulted task **or** throws before it returns a task. Waiters must never hang. ❌✔
-- Validate arguments as in Assignment 8, with the correct parameter names. ❌✔
+- If a lookup fails, every caller waiting on it observes the **same exception instance**, unwrapped (not an `AggregateException`). ✔
+- Failed lookups are **not** cached. The next request for that ZIP code tries again. ✔
+- This must hold whether `IZipLookup` returns a faulted task **or** throws before it returns a task. Waiters must never hang. ✔
+- Validate arguments as in Assignment 8, with the correct parameter names. ✔
 
 ### 5. Cancellation
 
-- A caller's `CancellationToken` cancels only **that caller's wait**. Other callers waiting on the same ZIP code still receive the result, and the shared lookup keeps running. ❌✔
-- Canceled lookups are not cached. ❌✔
+- A caller's `CancellationToken` cancels only **that caller's wait**. Other callers waiting on the same ZIP code still receive the result, and the shared lookup keeps running. ✔
+- Canceled lookups are not cached. ✔
 - A request with an already-canceled token does not start a lookup. ❌✔
 
 ### 6. Tests
 
 - Test every requirement above using gated fakes. Assert on outcomes (call counts, results, exception instances, statistics), never on elapsed time. ❌✔
-- Add one stress test that makes at least 1,000 concurrent requests across several ZIP codes from multiple threads (for example with `Task.Run`). Verify there is exactly one lookup per ZIP code and that the statistics add up. ❌✔
-- Your tests must pass every run. Run the suite many times before submitting. ❌✔
+- Add one stress test that makes at least 1,000 concurrent requests across several ZIP codes from multiple threads (for example with `Task.Run`). Verify there is exactly one lookup per ZIP code and that the statistics add up. ✔
+- Your tests must pass every run. Run the suite many times before submitting. ✔
 
 ## Extra Credit
 
@@ -84,6 +84,6 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 
 - Target all projects at .NET 10 (`net10.0`) and use the latest `LangVersion`. ✔
 - Enable nullable reference types, .NET analyzers, and code style enforcement for all projects. ✔
-- Ensure there are no build errors or warnings, including analyzer warnings. ❌✔
+- Ensure there are no build errors or warnings, including analyzer warnings. ✔
 - All of the above should be unit tested. ❌✔
 - Choose simplicity over complexity. No console app, HTTP calls, or PLINQ are required. ❌✔

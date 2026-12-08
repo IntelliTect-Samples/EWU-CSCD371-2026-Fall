@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 
 namespace Assignment;
 
-// Intentionally NOT thread-safe. See README.md.
 public class ZipCache(IZipLookup lookup)
 {
     private readonly IZipLookup _Lookup = lookup ?? throw new ArgumentNullException(nameof(lookup));
@@ -20,7 +19,7 @@ public class ZipCache(IZipLookup lookup)
 
     public async Task<Location> GetAsync(string zipCode, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(zipCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(zipCode, nameof(zipCode));
 
         TaskCompletionSource<Location>? tcs;
         bool isOwner;
@@ -54,7 +53,7 @@ public class ZipCache(IZipLookup lookup)
 
             try
             {
-                location = await _Lookup.LookupAsync(zipCode, CancellationToken.None);
+                location = await _Lookup.LookupAsync(zipCode, cancellationToken);
             }
             catch (Exception ex)
             {
