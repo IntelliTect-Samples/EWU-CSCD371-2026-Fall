@@ -9,8 +9,8 @@ public class ZipCache(IZipLookup lookup)
     private readonly ConcurrentDictionary<string, Location> _Cache = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Location>> _InFlight = [];
 
-    private int _hits = 0;
-    private int _misses = 0;
+    private int _hits;
+    private int _misses;
 
     public int Hits => _hits;
     public int Misses => _misses;
