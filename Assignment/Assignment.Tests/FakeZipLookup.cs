@@ -2,7 +2,7 @@
 
 public class FakeZipLookup : IZipLookup
 {
-    private int _callCount = 0;
+    private int _callCount;
     private readonly TaskCompletionSource<Location> _completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int CallCount => _callCount;
 
