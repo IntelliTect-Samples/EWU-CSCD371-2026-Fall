@@ -1,41 +1,30 @@
-using Assignment;
-
-namespace AssignmentTests;
+namespace Assignment.Tests;
 
 [TestClass]
 public sealed class NaiveZipCacheTests
 {
-    private sealed class BlockingLookup : IZipLookup
-    {
-        private int _calls;
-
-        public int Calls => _calls;
-
-        public TaskCompletionSource<Location> Gate { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task<Location> LookupAsync(
-            string zipCode,
-            CancellationToken cancellationToken = default)
-        {
-            Interlocked.Increment(ref _calls);
-            return Gate.Task;
-        }
-    }
+    public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
     public async Task SameZip_ConcurrentRequests_CauseDuplicateLookups()
     {
-        BlockingLookup lookup = new();
+        GatedZipLookup lookup = new();
         NaiveZipCache cache = new(lookup);
 
-        Task<Location> task1 = cache.GetAsync("99004");
-        Task<Location> task2 = cache.GetAsync("99004");
+        Location expected = new("Cheney", "WA");
 
-        Assert.AreEqual(1, lookup.Calls);
+        Task<Location> first = cache.GetAsync(
+            "99004", TestContext.CancellationToken);
 
-        lookup.Gate.SetResult(new Location("Cheney", "WA"));
+        Task<Location> second = cache.GetAsync(
+            "99004", TestContext.CancellationToken);
 
-        await Task.WhenAll(task1, task2);
+        lookup.Complete("99004", expected);
+
+        Location[] results = await Task.WhenAll(first, second);
+
+        Assert.AreEqual(2, lookup.GetCallCount("99004"));
+        Assert.AreSame(expected, results[0]);
+        Assert.AreSame(expected, results[1]);
     }
 }
