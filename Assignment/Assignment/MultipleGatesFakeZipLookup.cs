@@ -4,7 +4,7 @@ namespace Assignment;
 
 public class MultipleGatesFakeZipLookup : IZipLookup
 {
-    private int _callCount = 0;
+    private int _callCount;
 
     public int CallCount => _callCount;
 
