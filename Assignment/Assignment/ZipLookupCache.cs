@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Assignment;
 
-public sealed class ZipLookupCache
+public sealed class ZipLookupCache : IZipCache
 {
     private readonly IZipLookup _lookup;
 

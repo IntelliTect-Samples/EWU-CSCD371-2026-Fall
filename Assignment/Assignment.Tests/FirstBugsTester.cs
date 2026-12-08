@@ -8,7 +8,7 @@ public class FirstBugsTester
     {
         var lookup = new GatedZipLookup();
 
-        var cache = new NaiveZipCache(lookup);
+        var cache = new ZipLookupCache(lookup);
 
         Task<Location> first =
             cache.GetAsync("99201");
@@ -16,7 +16,7 @@ public class FirstBugsTester
         Task<Location> second =
             cache.GetAsync("99201");
 
-        // Fails against NaiveZipCache: both requests miss before the first lookup finishes.
+        // Failed against NaiveZipCache (both requests missed); passes against the fixed cache.
         Assert.AreEqual(1, lookup.Calls);
 
         lookup.Complete(
