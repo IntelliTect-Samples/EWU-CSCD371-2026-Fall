@@ -39,7 +39,7 @@ Start from the supplied `Assignment\Assignment.slnx` solution. Implement the cac
   - Use a fake `IZipLookup` that returns a `TaskCompletionSource<Location>.Task` you control (a "gate"), so you decide exactly when a lookup finishes.
   - Do **not** use `Thread.Sleep`, `Task.Delay`, or timing to force the race.
 - Commit this failing test **before** you fix anything, so the commit history shows the bug being caught. ✔
-- In your PR description, explain why the naive cache makes duplicate lookups even on a single thread, and name at least one other thread-safety bug in `NaiveZipCache`. ❌✔
+- In your PR description, explain why the naive cache makes duplicate lookups even on a single thread, and name at least one other thread-safety bug in `NaiveZipCache`. ✔
 
 ### 2. Make it thread-safe
 
@@ -49,7 +49,7 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 - Requests for **different** ZIP codes do not wait on each other. ✔
 - Protect shared state with a `System.Threading.Lock`. Do not hold the lock while calling `IZipLookup` or awaiting anything. ✔
   - Hint: a `TaskCompletionSource<Location>` lets you publish a task that other callers can await **before** the lookup has started.
-- In your PR description, explain why `ConcurrentDictionary.GetOrAdd(key, factory)` by itself would **not** guarantee a single lookup. ❌✔
+- In your PR description, explain why `ConcurrentDictionary.GetOrAdd(key, factory)` by itself would **not** guarantee a single lookup. ✔
 
 ### 3. Statistics
 
