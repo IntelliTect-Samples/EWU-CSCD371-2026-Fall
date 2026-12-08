@@ -16,7 +16,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_SameZipConcurrently_CallsLookupOnceAndSharesResult(CacheKind kind)
+    public async Task GetAsyncSameZipConcurrentlyCallsLookupOnceAndSharesResult(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -35,7 +35,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_CompletedEntry_IsServedWithoutAnotherLookup(CacheKind kind)
+    public async Task GetAsyncCompletedEntryIsServedWithoutAnotherLookup(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -51,7 +51,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_DifferentZips_DoNotWaitOnEachOther(CacheKind kind)
+    public async Task GetAsyncDifferentZipsDoNotWaitOnEachOther(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -72,7 +72,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_WhileLookupRuns_CacheIsUsableFromAnotherThread(CacheKind kind)
+    public async Task GetAsyncWhileLookupRunsCacheIsUsableFromAnotherThread(CacheKind kind)
     {
         // If the cache held its lock while calling IZipLookup, the request made from another
         // thread inside the lookup would block forever and the test would hit its timeout.
@@ -101,7 +101,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task Statistics_CountMissesAndInFlightAndCompletedHits(CacheKind kind)
+    public async Task StatisticsCountMissesAndInFlightAndCompletedHits(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -128,7 +128,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task Statistics_RetryAfterFailure_CountsAsAnotherMiss(CacheKind kind)
+    public async Task StatisticsRetryAfterFailureCountsAsAnotherMiss(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -148,7 +148,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_LookupReturnsFaultedTask_EveryWaiterGetsSameUnwrappedException(CacheKind kind)
+    public async Task GetAsyncLookupReturnsFaultedTaskEveryWaiterGetsSameUnwrappedException(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -166,7 +166,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_LookupThrowsBeforeReturningTask_CallerGetsSameExceptionAndNothingHangs(CacheKind kind)
+    public async Task GetAsyncLookupThrowsBeforeReturningTaskCallerGetsSameExceptionAndNothingHangs(CacheKind kind)
     {
         InvalidOperationException expected = new("Thrown synchronously");
         FakeZipLookup lookup = new() { ThrowSynchronously = expected };
@@ -179,11 +179,12 @@ public sealed class ZipCacheTests
     }
 
     [TestMethod]
-    public async Task GetAsync_WaitersOnLookupThatThrowsSynchronously_AllGetSameException()
+    public async Task GetAsyncWaitersOnLookupThatThrowsSynchronouslyAllGetSameException()
     {
         // ZipLookupCache publishes its entry before calling IZipLookup, so a second caller can
         // join while the lookup is still being called. Here it joins from another thread inside
-        // the lookup, which then throws before returning a task.
+        // the lookup, which then throws before returning a task. (LazyZipLookupCache has no such
+        // window: a same-ZIP caller waits inside Lazy.Value until the faulted task exists.)
         InvalidOperationException expected = new("Thrown synchronously");
         FakeZipLookup lookup = new() { ThrowSynchronously = expected };
         ZipLookupCache cache = new(lookup);
@@ -207,7 +208,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_AfterFaultedLookup_TriesAgain(CacheKind kind)
+    public async Task GetAsyncAfterFaultedLookupTriesAgain(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -224,7 +225,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_AfterSynchronousThrow_TriesAgain(CacheKind kind)
+    public async Task GetAsyncAfterSynchronousThrowTriesAgain(CacheKind kind)
     {
         FakeZipLookup lookup = new() { ThrowSynchronously = new InvalidOperationException("Thrown synchronously") };
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -240,7 +241,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public void Constructor_NullLookup_ThrowsArgumentNullException(CacheKind kind)
+    public void ConstructorNullLookupThrowsArgumentNullException(CacheKind kind)
     {
         ArgumentNullException exception = Assert.ThrowsExactly<ArgumentNullException>(
             () => CacheImplementations.Create(kind, null!));
@@ -250,7 +251,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_NullZipCode_ThrowsArgumentNullException(CacheKind kind)
+    public async Task GetAsyncNullZipCodeThrowsArgumentNullException(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -263,7 +264,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(EmptyZipCodes))]
-    public async Task GetAsync_EmptyOrWhiteSpaceZipCode_ThrowsArgumentException(CacheKind kind, string zipCode)
+    public async Task GetAsyncEmptyOrWhiteSpaceZipCodeThrowsArgumentException(CacheKind kind, string zipCode)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -274,16 +275,18 @@ public sealed class ZipCacheTests
         Assert.AreEqual(0, lookup.Calls);
     }
 
+    private static readonly string[] _EmptyZipCodes = ["", " ", "\t"];
+
     public static IEnumerable<object[]> EmptyZipCodes =>
         from row in CacheImplementations.All
-        from zipCode in new[] { "", " ", "\t" }
+        from zipCode in _EmptyZipCodes
         select new object[] { row[0], zipCode };
 
     // ----- 5. Cancellation --------------------------------------------------------------
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_OneCallerCancels_OthersStillGetResultAndLookupKeepsRunning(CacheKind kind)
+    public async Task GetAsyncOneCallerCancelsOthersStillGetResultAndLookupKeepsRunning(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -304,7 +307,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_CallerToken_IsNotPassedToSharedLookup(CacheKind kind)
+    public async Task GetAsyncCallerTokenIsNotPassedToSharedLookup(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -321,7 +324,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_OnlyCallerCanceled_LookupStillCompletesAndIsCached(CacheKind kind)
+    public async Task GetAsyncOnlyCallerCanceledLookupStillCompletesAndIsCached(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -338,7 +341,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_LookupCanceled_AllWaitersSeeCancellationAndItIsNotCached(CacheKind kind)
+    public async Task GetAsyncLookupCanceledAllWaitersSeeCancellationAndItIsNotCached(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);
@@ -358,7 +361,7 @@ public sealed class ZipCacheTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_AlreadyCanceledToken_DoesNotStartLookup(CacheKind kind)
+    public async Task GetAsyncAlreadyCanceledTokenDoesNotStartLookup(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);

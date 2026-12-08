@@ -8,7 +8,7 @@ public sealed class StressTests
 
     [TestMethod]
     [DynamicData(nameof(CacheImplementations.All), typeof(CacheImplementations))]
-    public async Task GetAsync_ManyConcurrentRequestsFromManyThreads_OneLookupPerZipAndStatisticsAddUp(CacheKind kind)
+    public async Task GetAsyncManyConcurrentRequestsFromManyThreadsOneLookupPerZipAndStatisticsAddUp(CacheKind kind)
     {
         FakeZipLookup lookup = new();
         IZipCache cache = CacheImplementations.Create(kind, lookup);

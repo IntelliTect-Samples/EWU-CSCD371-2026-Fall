@@ -8,6 +8,8 @@ public sealed class ZipLookupCache : IZipCache
 {
     private readonly IZipLookup _lookup;
 
+    private readonly LookupRunner _runner;
+
     private readonly Lock _lock = new();
 
     private readonly Dictionary<string,
@@ -20,6 +22,15 @@ public sealed class ZipLookupCache : IZipCache
     {
         _lookup = lookup ??
             throw new ArgumentNullException(nameof(lookup));
+        _runner = new LookupRunner();
+    }
+
+    public ZipLookupCache(IZipLookup lookup, int maxConcurrentLookups)
+    {
+        _lookup = lookup ??
+            throw new ArgumentNullException(nameof(lookup));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrentLookups);
+        _runner = new LookupRunner(maxConcurrentLookups);
     }
 
     public long Hits => Interlocked.Read(ref _hits);
@@ -31,6 +42,8 @@ public sealed class ZipLookupCache : IZipCache
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(zipCode);
+
+        ObjectDisposedException.ThrowIf(_runner.IsDisposed, this);
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -71,7 +84,7 @@ public sealed class ZipLookupCache : IZipCache
         try
         {
             Location location =
-                await _lookup.LookupAsync(zipCode);
+                await _runner.RunAsync(_lookup, zipCode);
 
             tcs.TrySetResult(location);
         }
@@ -94,4 +107,6 @@ public sealed class ZipLookupCache : IZipCache
             tcs.TrySetException(ex);
         }
     }
+
+    public void Dispose() => _runner.Dispose();
 }

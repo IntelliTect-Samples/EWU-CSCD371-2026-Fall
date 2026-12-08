@@ -2,8 +2,9 @@ namespace Assignment;
 
 /// <summary>
 /// A cache in front of an <see cref="IZipLookup"/> that many callers can use at the same time.
+/// Disposing it stops new requests; lookups already in flight still complete.
 /// </summary>
-public interface IZipCache
+public interface IZipCache : IDisposable
 {
     /// <summary>Number of requests served by an existing entry, whether completed or still in flight.</summary>
     long Hits { get; }

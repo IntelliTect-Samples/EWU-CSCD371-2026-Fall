@@ -4,7 +4,7 @@ namespace Assignment.Tests;
 public class FirstBugsTester
 {
     [TestMethod]
-    public async Task GetAsync_SameZipConcurrently_CallsLookupOnce()
+    public async Task GetAsyncSameZipConcurrentlyCallsLookupOnce()
     {
         var lookup = new GatedZipLookup();
 
@@ -25,7 +25,7 @@ public class FirstBugsTester
         await Task.WhenAll(first, second);
     }
     [TestMethod]
-    public async Task ConcurrentSameZip_PerformsOneLookup()
+    public async Task ConcurrentSameZipPerformsOneLookup()
     {
         var lookup = new GatedZipLookup();
 
@@ -45,7 +45,7 @@ public class FirstBugsTester
         Assert.AreEqual(1, cache.Hits);
     }
     [TestMethod]
-    public async Task FirstRequest_IsMiss()
+    public async Task FirstRequestIsMiss()
     {
         var lookup = new GatedZipLookup();
         var cache = new ZipLookupCache(lookup);
@@ -60,7 +60,7 @@ public class FirstBugsTester
         await task;
     }
     [TestMethod]
-    public async Task ExistingEntry_IsHit()
+    public async Task ExistingEntryIsHit()
     {
         var lookup = new GatedZipLookup();
         var cache = new ZipLookupCache(lookup);
