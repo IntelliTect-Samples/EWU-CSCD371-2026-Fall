@@ -35,26 +35,26 @@ Start from the supplied `Assignment\Assignment.slnx` solution. Implement the cac
 
 ### 1. Prove the bug first
 
-- Write a test that **fails reliably** against `NaiveZipCache` because two concurrent requests for the same ZIP code both call `IZipLookup`. ❌✔
+- Write a test that **fails reliably** against `NaiveZipCache` because two concurrent requests for the same ZIP code both call `IZipLookup`. ✔
   - Use a fake `IZipLookup` that returns a `TaskCompletionSource<Location>.Task` you control (a "gate"), so you decide exactly when a lookup finishes.
   - Do **not** use `Thread.Sleep`, `Task.Delay`, or timing to force the race.
-- Commit this failing test **before** you fix anything, so the commit history shows the bug being caught. ❌✔
+- Commit this failing test **before** you fix anything, so the commit history shows the bug being caught. ✔
 - In your PR description, explain why the naive cache makes duplicate lookups even on a single thread, and name at least one other thread-safety bug in `NaiveZipCache`. ❌✔
 
 ### 2. Make it thread-safe
 
 Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `GetAsync(string zipCode, CancellationToken cancellationToken = default)`.
 
-- Concurrent requests for the same ZIP code result in **exactly one** call to `IZipLookup`. Every caller receives the same result. ❌✔
-- Requests for **different** ZIP codes do not wait on each other. ❌✔
-- Protect shared state with a `System.Threading.Lock`. Do not hold the lock while calling `IZipLookup` or awaiting anything. ❌✔
+- Concurrent requests for the same ZIP code result in **exactly one** call to `IZipLookup`. Every caller receives the same result. ✔
+- Requests for **different** ZIP codes do not wait on each other. ✔
+- Protect shared state with a `System.Threading.Lock`. Do not hold the lock while calling `IZipLookup` or awaiting anything. ✔
   - Hint: a `TaskCompletionSource<Location>` lets you publish a task that other callers can await **before** the lookup has started.
 - In your PR description, explain why `ConcurrentDictionary.GetOrAdd(key, factory)` by itself would **not** guarantee a single lookup. ❌✔
 
 ### 3. Statistics
 
 - Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ❌✔
-- Update the counts with `Interlocked`, not `++`. ❌✔
+- Update the counts with `Interlocked`, not `++`. ✔
 
 ### 4. Exception handling
 
