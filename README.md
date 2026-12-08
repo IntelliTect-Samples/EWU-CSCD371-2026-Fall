@@ -45,27 +45,27 @@ Start from the supplied `Assignment\Assignment.slnx` solution. Implement the cac
 
 Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `GetAsync(string zipCode, CancellationToken cancellationToken = default)`.
 
-- Concurrent requests for the same ZIP code result in **exactly one** call to `IZipLookup`. Every caller receives the same result. ❌✔
-- Requests for **different** ZIP codes do not wait on each other. ❌✔
-- Protect shared state with a `System.Threading.Lock`. Do not hold the lock while calling `IZipLookup` or awaiting anything. ❌✔
+- Concurrent requests for the same ZIP code result in **exactly one** call to `IZipLookup`. Every caller receives the same result. ✔
+- Requests for **different** ZIP codes do not wait on each other. ✔
+- Protect shared state with a `System.Threading.Lock`. Do not hold the lock while calling `IZipLookup` or awaiting anything. ✔
   - Hint: a `TaskCompletionSource<Location>` lets you publish a task that other callers can await **before** the lookup has started.
 - In your PR description, explain why `ConcurrentDictionary.GetOrAdd(key, factory)` by itself would **not** guarantee a single lookup. ❌✔
 
 ### 3. Statistics
 
-- Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ❌✔
-- Update the counts with `Interlocked`, not `++`. ❌✔
+- Expose hit and miss counts. A miss is a request that started a lookup. A hit is a request served by an existing entry, whether it is completed or still in flight. ✔
+- Update the counts with `Interlocked`, not `++`. ✔
 
 ### 4. Exception handling
 
-- If a lookup fails, every caller waiting on it observes the **same exception instance**, unwrapped (not an `AggregateException`). ❌✔
-- Failed lookups are **not** cached. The next request for that ZIP code tries again. ❌✔
-- This must hold whether `IZipLookup` returns a faulted task **or** throws before it returns a task. Waiters must never hang. ❌✔
-- Validate arguments as in Assignment 8, with the correct parameter names. ❌✔
+- If a lookup fails, every caller waiting on it observes the **same exception instance**, unwrapped (not an `AggregateException`). ✔
+- Failed lookups are **not** cached. The next request for that ZIP code tries again. ✔
+- This must hold whether `IZipLookup` returns a faulted task **or** throws before it returns a task. Waiters must never hang. ✔
+- Validate arguments as in Assignment 8, with the correct parameter names. ✔
 
 ### 5. Cancellation
 
-- A caller's `CancellationToken` cancels only **that caller's wait**. Other callers waiting on the same ZIP code still receive the result, and the shared lookup keeps running. ❌✔
+- A caller's `CancellationToken` cancels only **that caller's wait**. Other callers waiting on the same ZIP code still receive the result, and the shared lookup keeps running. ✔
 - Canceled lookups are not cached. ❌✔
 - A request with an already-canceled token does not start a lookup. ❌✔
 
