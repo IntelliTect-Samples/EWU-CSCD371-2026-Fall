@@ -39,7 +39,7 @@ Start from the supplied `Assignment\Assignment.slnx` solution. Implement the cac
   - Use a fake `IZipLookup` that returns a `TaskCompletionSource<Location>.Task` you control (a "gate"), so you decide exactly when a lookup finishes.
   - Do **not** use `Thread.Sleep`, `Task.Delay`, or timing to force the race.
 - Commit this failing test **before** you fix anything, so the commit history shows the bug being caught. ✔
-- In your PR description, explain why the naive cache makes duplicate lookups even on a single thread, and name at least one other thread-safety bug in `NaiveZipCache`. ❌✔
+- In your PR description, explain why the naive cache makes duplicate lookups even on a single thread, and name at least one other thread-safety bug in `NaiveZipCache`. ✔
 
 ### 2. Make it thread-safe
 
@@ -49,7 +49,7 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 - Requests for **different** ZIP codes do not wait on each other. ✔
 - Protect shared state with a `System.Threading.Lock`. Do not hold the lock while calling `IZipLookup` or awaiting anything. ✔
   - Hint: a `TaskCompletionSource<Location>` lets you publish a task that other callers can await **before** the lookup has started.
-- In your PR description, explain why `ConcurrentDictionary.GetOrAdd(key, factory)` by itself would **not** guarantee a single lookup. ❌✔
+- In your PR description, explain why `ConcurrentDictionary.GetOrAdd(key, factory)` by itself would **not** guarantee a single lookup. ✔
 
 ### 3. Statistics
 
@@ -66,24 +66,24 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 ### 5. Cancellation
 
 - A caller's `CancellationToken` cancels only **that caller's wait**. Other callers waiting on the same ZIP code still receive the result, and the shared lookup keeps running. ✔
-- Canceled lookups are not cached. ❌✔
-- A request with an already-canceled token does not start a lookup. ❌✔
+- Canceled lookups are not cached. ✔
+- A request with an already-canceled token does not start a lookup. ✔
 
 ### 6. Tests
 
-- Test every requirement above using gated fakes. Assert on outcomes (call counts, results, exception instances, statistics), never on elapsed time. ❌✔
-- Add one stress test that makes at least 1,000 concurrent requests across several ZIP codes from multiple threads (for example with `Task.Run`). Verify there is exactly one lookup per ZIP code and that the statistics add up. ❌✔
-- Your tests must pass every run. Run the suite many times before submitting. ❌✔
+- Test every requirement above using gated fakes. Assert on outcomes (call counts, results, exception instances, statistics), never on elapsed time. ✔
+- Add one stress test that makes at least 1,000 concurrent requests across several ZIP codes from multiple threads (for example with `Task.Run`). Verify there is exactly one lookup per ZIP code and that the statistics add up. ✔
+- Your tests must pass every run. Run the suite many times before submitting. ✔
 
 ## Extra Credit
 
-- Write a second implementation using `ConcurrentDictionary<string, Lazy<Task<Location>>>`, and run **the same tests** against both implementations (for example with `[DynamicData]`). ❌✔
-- Limit how many lookups can be in flight at once with a `SemaphoreSlim`, dispose it correctly, and prove the limit with gated tests. ❌✔
+- Write a second implementation using `ConcurrentDictionary<string, Lazy<Task<Location>>>`, and run **the same tests** against both implementations (for example with `[DynamicData]`). ❌
+- Limit how many lookups can be in flight at once with a `SemaphoreSlim`, dispose it correctly, and prove the limit with gated tests. ❌
 
 ## Fundamentals
 
 - Target all projects at .NET 10 (`net10.0`) and use the latest `LangVersion`. ✔
 - Enable nullable reference types, .NET analyzers, and code style enforcement for all projects. ✔
-- Ensure there are no build errors or warnings, including analyzer warnings. ❌✔
-- All of the above should be unit tested. ❌✔
-- Choose simplicity over complexity. No console app, HTTP calls, or PLINQ are required. ❌✔
+- Ensure there are no build errors or warnings, including analyzer warnings. ✔
+- All of the above should be unit tested. ✔
+- Choose simplicity over complexity. No console app, HTTP calls, or PLINQ are required. ✔
