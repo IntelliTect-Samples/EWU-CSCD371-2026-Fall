@@ -21,6 +21,8 @@ public class ZipCache(IZipLookup lookup)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(zipCode, nameof(zipCode));
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         TaskCompletionSource<Location>? tcs;
         bool isOwner;
         Location? location;

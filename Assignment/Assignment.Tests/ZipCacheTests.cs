@@ -25,6 +25,7 @@ public class ZipCacheTests
         Assert.AreEqual("zipCode", exception.ParamName);
     }
 
+
     [TestMethod]
     public async Task GetAsync_CalledConcurrently_OneLookup()
     {
@@ -34,14 +35,60 @@ public class ZipCacheTests
         Task<Location> task1 = Task.Run(() => zipCache.GetAsync("12345", CancellationToken.None));
         Task<Location> task2 = Task.Run(() => zipCache.GetAsync("12345", CancellationToken.None));
 
-        await fakeZipLookup.Complete();
+        var location = new Location("Cheney", "WA");
+        await fakeZipLookup.Complete(location);
 
         var finished = await Task.WhenAll(task1, task2);
 
+        Assert.AreEqual(location, finished[0]);
+        Assert.AreEqual(location, finished[1]);
         Assert.HasCount(2, finished);
         Assert.AreEqual(1, fakeZipLookup.CallCount);
         Assert.AreEqual(1, zipCache.Misses);
         Assert.AreEqual(1, zipCache.Hits);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_CachedLocationReturnsCorrectData()
+    {
+        Mock<IZipLookup> lookup = new Mock<IZipLookup>();
+
+        var tcs0 = new TaskCompletionSource<Location>();
+        var tcs1 = new TaskCompletionSource<Location>();
+
+        var location0 = new Location("Cheney", "WA");
+        var location1 = new Location("Spokane", "WA");
+
+        lookup.SetupSequence(x =>
+            x.LookupAsync(It.IsAny<string>(),
+            It.IsAny<CancellationToken>()))
+        .Returns(tcs0.Task)
+        .Returns(tcs1.Task);
+
+        ZipCache zipCache = new(lookup.Object);
+
+        var task0 = zipCache.GetAsync("99004", CancellationToken.None);
+        var task1 = zipCache.GetAsync("99205", CancellationToken.None);
+
+        tcs0.SetResult(location0);
+        tcs1.SetResult(location1);
+
+        var result0 = await task0.ConfigureAwait(false);
+        var result1 = await task1.ConfigureAwait(false);
+
+        Assert.AreEqual(location0, result0);
+        Assert.AreEqual(location1, result1);
+
+        result0 = await zipCache.GetAsync("99004", CancellationToken.None);
+        result1 = await zipCache.GetAsync("99205", CancellationToken.None);
+
+        Assert.AreEqual(location0, result0);
+        Assert.AreEqual(location1, result1);
+
+        Assert.AreEqual(2, zipCache.Misses);
+        Assert.AreEqual(2, zipCache.Hits);
+
+        lookup.Verify(x => x.LookupAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [TestMethod]
@@ -140,7 +187,7 @@ public class ZipCacheTests
         Task<Location> taskB = zipCache.GetAsync("12345", CancellationToken.None);//waiting for a to lookup
 
         tcs.SetException(expectedException);
-        //tcs.SetResult(location);
+
         var exception1 = await Assert.ThrowsAsync<ArgumentException>(() => taskA);
         var exception2 = await Assert.ThrowsAsync<ArgumentException>(() => taskB); // doesn't wait for taskA to finish
 
@@ -217,6 +264,21 @@ public class ZipCacheTests
         Assert.AreEqual(2, zipCache.Misses);
 
         lookup.Verify(x => x.LookupAsync("12345", It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [TestMethod]
+    public async Task GetAsync_AlreadyCanceledTokenNoNewLookup()
+    {
+        CancellationTokenSource cts = new();
+
+        var lookup = new Mock<IZipLookup>();
+        cts.Cancel();
+
+        ZipCache zipCache = new(lookup.Object);
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(() => zipCache.GetAsync("12345", cts.Token));
+
+        lookup.Verify(x => x.LookupAsync("12345", It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [TestMethod]

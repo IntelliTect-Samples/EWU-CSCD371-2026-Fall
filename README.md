@@ -67,11 +67,11 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 
 - A caller's `CancellationToken` cancels only **that caller's wait**. Other callers waiting on the same ZIP code still receive the result, and the shared lookup keeps running. ✔
 - Canceled lookups are not cached. ✔
-- A request with an already-canceled token does not start a lookup. ❌✔
+- A request with an already-canceled token does not start a lookup. ✔
 
 ### 6. Tests
 
-- Test every requirement above using gated fakes. Assert on outcomes (call counts, results, exception instances, statistics), never on elapsed time. ❌✔
+- Test every requirement above using gated fakes. Assert on outcomes (call counts, results, exception instances, statistics), never on elapsed time. ✔
 - Add one stress test that makes at least 1,000 concurrent requests across several ZIP codes from multiple threads (for example with `Task.Run`). Verify there is exactly one lookup per ZIP code and that the statistics add up. ✔
 - Your tests must pass every run. Run the suite many times before submitting. ✔
 
@@ -85,5 +85,5 @@ Create a `ZipLookupCache` class (you may rename/replace `NaiveZipCache`) with `G
 - Target all projects at .NET 10 (`net10.0`) and use the latest `LangVersion`. ✔
 - Enable nullable reference types, .NET analyzers, and code style enforcement for all projects. ✔
 - Ensure there are no build errors or warnings, including analyzer warnings. ✔
-- All of the above should be unit tested. ❌✔
-- Choose simplicity over complexity. No console app, HTTP calls, or PLINQ are required. ❌✔
+- All of the above should be unit tested. ✔
+- Choose simplicity over complexity. No console app, HTTP calls, or PLINQ are required. ✔

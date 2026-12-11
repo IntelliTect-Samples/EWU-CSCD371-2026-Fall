@@ -12,8 +12,8 @@ public class FakeZipLookup : IZipLookup
         return await _completed.Task;
     }
 
-    public async Task Complete()
+    public async Task Complete(Location location)
     {
-        _completed.SetResult(new Location("Cheney", "WA"));
+        _completed.SetResult(location);
     }
 }
