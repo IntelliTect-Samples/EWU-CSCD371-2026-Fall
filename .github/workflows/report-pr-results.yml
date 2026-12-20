@@ -179,7 +179,7 @@ jobs:
 
       - name: Post the sticky result comment
         if: steps.comment.outputs.publish == 'true'
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
         with:
           number: ${{ needs.resolve.outputs.number }}
           recreate: true
